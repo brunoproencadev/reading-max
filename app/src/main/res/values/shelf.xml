@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="book_title">Título</string>
     <string name="author">Autor ou autora</string>
     <string name="format">Formato</string>

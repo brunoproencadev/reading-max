@@ -34,13 +34,13 @@ fun PlanEditor(
     var name by rememberSaveable { mutableStateOf(initial.name) }
     val choices = stringArrayResource(R.array.starter_genres).toList()
     val original = initial.genres.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-    var selected by rememberSaveable { mutableStateOf(ArrayList(original.filter { it in choices })) }
+    var selected by rememberSaveable { mutableStateOf<List<String>>(original.filter { it in choices }) }
     var other by rememberSaveable { mutableStateOf(original.filterNot { it in choices }.joinToString(", ")) }
     var objective by rememberSaveable { mutableStateOf(initial.objective) }
-    var formats by rememberSaveable { mutableStateOf(ArrayList(initial.formats)) }
+    var formats by rememberSaveable { mutableStateOf<List<Format>>(initial.formats) }
     var history by rememberSaveable { mutableStateOf(initial.previousBooks?.toString().orEmpty()) }
-    var minutes by rememberSaveable { mutableStateOf(ArrayList(initial.minutes.map(Int::toString))) }
-    var days by rememberSaveable { mutableStateOf(ArrayList(initial.minutes.map { it > 0 })) }
+    var minutes by rememberSaveable { mutableStateOf<List<String>>(initial.minutes.map(Int::toString)) }
+    var days by rememberSaveable { mutableStateOf<List<Boolean>>(initial.minutes.map { it > 0 }) }
     var typical by rememberSaveable {
         mutableStateOf((initial.minutes.firstOrNull { it > 0 } ?: 30).toString())
     }

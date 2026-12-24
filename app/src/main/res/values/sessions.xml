@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="timer">Cronômetro</string>
     <string name="pause_timer">Pausar</string>
     <string name="resume_timer">Retomar</string>

@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="today">Hoje</string>
     <string name="shelf">Estante</string>
     <string name="explore">Explorar</string>

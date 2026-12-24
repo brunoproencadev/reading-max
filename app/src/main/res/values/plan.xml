@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="min_short">min</string>
     <string name="hello_morning">Bom dia</string>
     <string name="hello_afternoon">Boa tarde</string>

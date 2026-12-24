@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="my_stats">Minhas leituras</string>
     <string name="period_week">Semana</string>
     <string name="period_month">Mês</string>

@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="welcome_head">Um tempo para ler.</string>
     <string name="welcome_text">Monte um plano de leitura que caiba na sua rotina. Você pode ajustar tudo depois.</string>
     <string name="what_name">Como quer ser chamado?</string>
