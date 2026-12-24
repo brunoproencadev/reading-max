@@ -8,6 +8,8 @@
     <string name="finished_total">Leituras concluídas</string>
     <string name="individual_books">Livros distintos</string>
     <string name="paper_progress">Páginas lidas</string>
+    <string name="paper_time">Tempo em livros físicos</string>
+    <string name="listening_time">Tempo de escuta</string>
     <string name="audio_progress">Minutos de áudio percorridos</string>
     <string name="ebook_time">Tempo em livros digitais</string>
     <string name="duration_total">Tempo registrado</string>

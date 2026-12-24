@@ -91,6 +91,7 @@ private fun DailyGoal(library: Library, today: LocalDate, openPlan: () -> Unit) 
     val seconds = library.secondsOn(today)
     val goal = plan.minutesOn(today) * 60L
     val remaining = goal - seconds
+    val adjustment = remember(library, today) { library.adjustment(today) }
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = Ink, contentColor = Paper,
@@ -130,7 +131,9 @@ private fun DailyGoal(library: Library, today: LocalDate, openPlan: () -> Unit) 
                 onClick = openPlan, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColors(contentColor = Paper),
             ) {
-                Text(stringResource(R.string.plan))
+                Text(if (adjustment == null) stringResource(R.string.plan)
+                    else stringResource(R.string.plan_adjustment, duration(adjustment.missed * 60L)),
+                    textAlign = TextAlign.Center)
                 Spacer(Modifier.width(8.dp))
                 Icon(painterResource(R.drawable.ic_calendar), null, Modifier.size(20.dp))
             }

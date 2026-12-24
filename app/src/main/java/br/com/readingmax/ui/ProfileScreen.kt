@@ -67,8 +67,10 @@ fun ProfileScreen(
                     Metric(R.string.finished_total, stats.readings.toString())
                     Metric(R.string.individual_books, stats.uniqueBooks.toString())
                     HorizontalDivider()
+                    Metric(R.string.paper_time, duration(stats.printTime))
                     Metric(R.string.paper_progress, stats.pages.toString())
                     Metric(R.string.ebook_time, duration(stats.digitalTime))
+                    Metric(R.string.listening_time, duration(stats.listeningTime))
                     Metric(R.string.audio_progress, stats.audio.toString())
                 }
             }

@@ -20,7 +20,9 @@ data class Insights(
     val uniqueBooks: Int,
     val pages: Long,
     val audio: Long,
+    val printTime: Long,
     val digitalTime: Long,
+    val listeningTime: Long,
     val sessions: List<Session>,
 )
 
@@ -30,10 +32,11 @@ fun Library.insights(period: Period, today: LocalDate): Insights {
     val finished = readings.filter { it.finishedOn?.let { day -> day in days } == true }
     val formats = logs.groupBy { bookFor(it).format }
     fun progress(format: Format) = formats[format].orEmpty().sumOf { it.delta.coerceAtLeast(0).toLong() }
+    fun time(format: Format) = formats[format].orEmpty().sumOf { it.seconds.toLong() }
     return Insights(
         logs.distinctBy { it.day }.size, logs.sumOf { it.seconds.toLong() },
         finished.size, finished.distinctBy { it.bookId }.size,
         progress(Format.PRINT), progress(Format.AUDIO),
-        formats[Format.DIGITAL].orEmpty().sumOf { it.seconds.toLong() }, logs,
+        time(Format.PRINT), time(Format.DIGITAL), time(Format.AUDIO), logs,
     )
 }

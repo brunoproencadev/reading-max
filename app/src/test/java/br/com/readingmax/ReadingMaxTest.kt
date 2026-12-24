@@ -175,6 +175,29 @@ class ReadingMaxTest {
         assertEquals(120L, library.insights(Period.ALL, java.time.LocalDate.now()).pages)
         assertEquals(14_400L, library.insights(Period.ALL, java.time.LocalDate.now()).time)
         assertEquals(true, library.forecast(java.time.LocalDate.now())?.measured)
+        tab("Estante")
+        click("Lista")
+        await("Concluído · Nota 4 de 5")
+    }
+
+    @Test fun catchUpIsAPreviewUntilApprovedAndKeepsThePriorPlan() {
+        val today = java.time.LocalDate.now()
+        val yesterday = today.minusDays(1)
+        val plan = Plan(since = yesterday.toEpochDay(), minutes = List(7) { 30 })
+        runBlocking { repository.setPlan(plan) }
+        click("Ver ajuste de 30 min no plano")
+        click("Ajustar esta semana")
+        await("Redistribuir tempo")
+        assertEquals(plan, runBlocking { repository.snapshot().plan })
+        click("Redistribuir tempo")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().plans.size == 2 } }
+        val state = runBlocking { repository.snapshot() }
+        assertEquals(plan, state.planOn(yesterday))
+        assertEquals(35, state.plan!!.minutesOn(today))
+        assertEquals(30, state.plan.minutesOn(today.plusWeeks(1)))
+        assertEquals(30, state.plan.catchUp.sum())
+        icon("Voltar")
+        await("0 de 35 min")
     }
 
     @Test fun newBookRatingAndRereadKeepThePriorAttempt() {

@@ -16,6 +16,7 @@
     <string name="choose_book">Dar prioridade a um livro</string>
     <string name="auto_book">Último livro em leitura</string>
     <string name="catch_up">Ajustar esta semana</string>
+    <string name="plan_adjustment">Ver ajuste de %1$s no plano</string>
     <string name="catch_msg">Ficaram %1$s de leitura em aberto nos últimos sete dias. Quer dividir esse tempo entre os próximos dias de leitura?</string>
     <string name="catch_preview">Com o ajuste, o total dos próximos sete dias passa de %1$s para %2$s. A rotina normal volta depois disso.</string>
     <string name="catch_apply">Redistribuir tempo</string>

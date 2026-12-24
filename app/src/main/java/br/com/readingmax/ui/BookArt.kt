@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
 import br.com.readingmax.domain.Book
+import br.com.readingmax.domain.ReadingStatus
 import br.com.readingmax.domain.Volume
 import coil.compose.AsyncImage
 
@@ -200,7 +201,12 @@ fun BookLine(book: Book, volume: Volume? = null, onClick: (() -> Unit)? = null) 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(book.title, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
             Hint(book.author.ifBlank { stringResource(R.string.unknown_author) })
-            if (volume != null) {
+            if (volume?.reading?.status == ReadingStatus.FINISHED) {
+                val rating = volume.reading.rating
+                Text(if (rating == null) stringResource(R.string.finished) else
+                    stringResource(R.string.named_field, stringResource(R.string.finished), stringResource(R.string.rated, rating)),
+                    style = MaterialTheme.typography.bodyMedium)
+            } else if (volume != null) {
                 Text(stringResource(R.string.named_field, stringResource(volume.reading.status.label),
                     positionLabel(book, volume.position)), style = MaterialTheme.typography.bodyMedium)
                 volume.fraction?.let { Track(it) }

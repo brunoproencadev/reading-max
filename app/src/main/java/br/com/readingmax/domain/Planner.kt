@@ -80,7 +80,8 @@ fun Library.forecast(today: LocalDate): Forecast? {
     val totals = sessions.groupBy { it.readingId }
     val complete = readings.filter { it.finishedOn != null && it.initial == 0 }.mapNotNull { reading ->
         val logs = totals[reading.id] ?: return@mapNotNull null
-        if (logs.last().start != 0 || logs.first().end != byBook.getValue(reading.bookId).limit) {
+        if (logs.last().start != 0 || logs.first().end != byBook.getValue(reading.bookId).limit ||
+            logs.zipWithNext().any { (newer, older) -> newer.start != older.end }) {
             return@mapNotNull null
         }
         logs.sumOf { it.seconds.toLong() } / 60.0

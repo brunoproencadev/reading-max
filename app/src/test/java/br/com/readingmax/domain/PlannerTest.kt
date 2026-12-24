@@ -49,6 +49,15 @@ class PlannerTest {
         assertNull(library(logs = listOf(reverse)).forecast(today))
     }
 
+    @Test fun missingChaptersDoNotCountAsACompleteReadingTime() {
+        val complete = reading.copy(status = ReadingStatus.FINISHED, finishedOn = day)
+        val last = log.copy(id = newId(), start = 230, end = 240)
+        val withGap = library(logs = listOf(last, log)).copy(readings = listOf(complete))
+        assertNull(withGap.forecast(today))
+        val continuous = withGap.copy(sessions = listOf(last.copy(start = 15), log))
+        assertTrue(continuous.forecast(today)!!.measured)
+    }
+
     @Test fun catchUpIsOptionalFiniteAndPreservesRestDays() {
         val routine = plan.copy(since = day - 2)
         val library = library(routine, listOf(log.copy(day = day - 1, seconds = 600)))
