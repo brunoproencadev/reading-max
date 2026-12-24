@@ -72,7 +72,9 @@ O [plano inicial](../tasks/plan.md) descreve a arquitetura de longo prazo. Usar 
 
 Em 24 de dezembro de 2026, a compilação gerou o APK de depuração e o de testes instrumentados. O pacote principal passou na verificação de assinatura v2 com `apksigner` e na checagem de alinhamento com `zipalign`. Abrange arm64-v8a, armeabi-v7a, x86 e x86_64.
 
-Os 44 testes locais passaram, incluindo 15 de interface. O lint local ficou com zero erros e 38 avisos, dos quais 24 indicavam versões de ferramentas ou dependências. Os demais envolviam atributos de widgets em versões anteriores à API 31, pesos de layout, carregamento de vetores e um diretório local de recursos.
+Os 44 testes locais passaram, incluindo 15 de interface. Repeti a compilação em uma pasta vazia com o conteúdo versionado do commit `7d1f813` e o mesmo SDK. As 81 tarefas do Gradle foram executadas e os mesmos 44 testes passaram, sem exclusões.
+
+O lint ficou com zero erros nas duas execuções. Na cópia limpa, os 13 avisos tratam de atributos de widgets nas versões anteriores à API 31, pesos de layout e carregamento de vetores. Na pasta de desenvolvimento, houve mais 24 avisos de versões de ferramentas e dependências e um de diretório local de recursos. O relatório fica em `app/build/reports/lint-results-debug.html`.
 
 Uma verificação separada do cliente Kotlin com acesso à internet encontrou *Dom Casmurro* da L&PM pelo ISBN 9788525406798. O mesmo ISBN em dez dígitos reutilizou a consulta em memória. A pesquisa por título devolveu 12 resultados e a lista de edições carregou 50 registros, os limites por consulta. O número de páginas dessa edição ficou em aberto. Esse caso isolado não mede a cobertura do catálogo.
 
