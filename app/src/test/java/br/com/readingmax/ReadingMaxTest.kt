@@ -279,6 +279,11 @@ class ReadingMaxTest {
         tab("Cadastrar manualmente")
         await("Título")
         compose.onNode(hasSetTextAction() and hasText("ISBN")).assertTextContains("9788525406798")
+        icon("Voltar")
+        enter("Título, autor ou ISBN", "Dom Casmurro")
+        tab("Cadastrar manualmente")
+        await("Título")
+        compose.onNode(hasSetTextAction() and hasText("Título")).assertTextContains("Dom Casmurro")
         assertEquals(0, runBlocking { repository.snapshot().books.size })
     }
 

@@ -28,6 +28,15 @@ class CatalogTest {
         assertTrue(searchHits(JSONObject(), null).isEmpty())
     }
 
+    @Test fun exactIsbnCanMatchAnEditionOtherThanTheFirst() {
+        val editions = sample.getJSONArray("docs").getJSONObject(0).getJSONObject("editions").getJSONArray("docs")
+        editions.put(JSONObject("""{"title":"Outra edição","isbn":["9780306406157"],"number_of_pages":155}"""))
+        val book = searchHits(sample, "9780306406157").single().book
+        assertEquals("Outra edição", book.title)
+        assertEquals(155, book.length)
+        assertEquals("", book.coverUrl)
+    }
+
     @Test fun handlesMissingBrazilianFieldsAndDoesNotAcceptAnArbitraryImageUrl() {
         val brazil = JSONObject("""{"isbn":"9788535902778","title":"Um livro","authors":[],"page_count":0,
             "year":null,"cover_url":"http://example.invalid/missing.jpg"}""")

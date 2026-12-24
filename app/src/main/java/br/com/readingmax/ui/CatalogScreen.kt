@@ -94,7 +94,11 @@ fun CatalogScreen(
         }
         item {
             Secondary(R.string.catalog_manual) {
-                select(if (isbn != null) Book(title = "", isbn = isbn) else null)
+                select(when {
+                    isbn != null -> Book(title = "", isbn = isbn)
+                    query.isBlank() || invalid -> null
+                    else -> Book(title = query.trim())
+                })
             }
         }
         item { Hint(stringResource(R.string.catalog_note)) }
@@ -119,8 +123,9 @@ fun CatalogScreen(
                     val open = { if (known != null) detail(known.id) else select(book) }
                     HorizontalDivider()
                     BookLine(book, onClick = open)
-                    val tags = listOf(book.publisher, book.year?.toString().orEmpty(), book.language,
-                        book.isbn, book.source).filter(String::isNotBlank)
+                    val pages = book.length?.let { stringResource(R.string.catalog_pages, it) }
+                    val tags = listOfNotNull(book.publisher, book.year?.toString(), book.language,
+                        pages, book.isbn, book.source).filter(String::isNotBlank)
                     Hint(tags.joinToString(" · "))
                     if (isbn != null && isbn == book.isbn) Text(stringResource(R.string.catalog_isbn),
                         color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)

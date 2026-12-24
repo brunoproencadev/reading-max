@@ -34,15 +34,16 @@ private fun cover(id: Int): String =
 
 internal fun searchHits(json: JSONObject, requestedIsbn: String?): List<CatalogHit> =
     json.optJSONArray("docs").objects().mapNotNull { work ->
-        val edition = work.optJSONObject("editions")?.optJSONArray("docs").objects().firstOrNull()
+        val edition = work.optJSONObject("editions")?.optJSONArray("docs").objects().firstOrNull { item ->
+            requestedIsbn == null || item.values("isbn").any { normalizeIsbn(it) == requestedIsbn }
+        }
+        if (requestedIsbn != null && edition == null) return@mapNotNull null
         val title = edition?.text("title").orEmpty().ifBlank { work.text("title") }
         if (title.isBlank()) return@mapNotNull null
-        val numbers = edition?.values("isbn").orEmpty().mapNotNull(::normalizeIsbn)
-        if (requestedIsbn != null && requestedIsbn !in numbers) return@mapNotNull null
         val info = Book(
             title = title,
             author = work.values("author_name").joinToString(", ").take(500),
-            isbn = requestedIsbn ?: numbers.firstOrNull().orEmpty(),
+            isbn = requestedIsbn ?: edition?.values("isbn")?.firstNotNullOfOrNull(::normalizeIsbn).orEmpty(),
             publisher = edition?.values("publisher")?.firstOrNull().orEmpty().take(500),
             year = yearOf(edition?.values("publish_date")?.firstOrNull().orEmpty()),
             language = edition?.values("language")?.firstOrNull().orEmpty().take(50),

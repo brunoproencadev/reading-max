@@ -10,6 +10,8 @@
     <string name="catalog_loading">Buscando edições…</string>
     <string name="catalog_add">Usar esta edição</string>
     <string name="catalog_isbn">Mesmo ISBN</string>
+    <string name="catalog_pages">%1$d pág.</string>
+    <string name="catalog_pages_missing">O catálogo não informou o total de páginas. Confira no seu exemplar para calcular a previsão de término. Você pode preencher depois.</string>
     <string name="catalog_library">Já na estante</string>
     <string name="catalog_hint">Uma obra pode ter várias edições. Confira a capa, o ISBN e a editora antes de salvar.</string>
     <string name="catalog_choose">Buscar em catálogos</string>

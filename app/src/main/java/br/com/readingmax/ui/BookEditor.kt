@@ -91,7 +91,10 @@ fun BookEditor(
         if (format != Format.DIGITAL) {
             Field(length, if (format == Format.PRINT) R.string.length else R.string.length_audio, number = true, max = 7,
                 error = if (invalidExtent) stringResource(R.string.extent_error) else null) { length = it }
-            if (extent == null && !invalidExtent) Hint(stringResource(R.string.length_optional))
+            if (extent == null && !invalidExtent) {
+                val missing = original.source.isNotBlank() && original.length == null && format == Format.PRINT
+                Hint(stringResource(if (missing) R.string.catalog_pages_missing else R.string.length_optional))
+            }
         }
         Section(stringResource(R.string.status))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
