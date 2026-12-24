@@ -18,14 +18,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-private fun ContentResolver.photo(uri: Uri): Bitmap {
+internal fun ContentResolver.photo(uri: Uri): Bitmap {
     require(uri.scheme == ContentResolver.SCHEME_CONTENT)
-    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    val options = BitmapFactory.Options().apply {
+        inJustDecodeBounds = true
+        inSampleSize = 1
+    }
     openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
     val dimension = maxOf(options.outWidth, options.outHeight)
-    if (dimension !in 32..40000) throw IOException("Invalid image size")
+    if (dimension > 40000 || minOf(options.outWidth, options.outHeight) < 32) throw IOException("Invalid image size")
     options.inJustDecodeBounds = false
-    while (dimension / options.inSampleSize > 2048) options.inSampleSize *= 2
+    while (dimension > 2048 * options.inSampleSize) options.inSampleSize *= 2
     return openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         ?: throw IOException("Invalid photo")
 }
