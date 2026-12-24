@@ -1,0 +1,11 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
+    <string name="reminder_title">Lembretes</string>
+    <string name="reminder_enabled">Lembrar de ler e revisar</string>
+    <string name="reminder_about">Um aviso por dia quando houver uma meta em aberto ou cartões para revisar. O horário é aproximado e vale neste aparelho.</string>
+    <string name="reminder_time">Horário do aviso</string>
+    <string name="reminder_blocked">As notificações estão bloqueadas no Android. Você pode liberá-las nas configurações do aparelho.</string>
+    <string name="reminder_settings">Abrir configurações do Android</string>
+    <string name="notice_read">Que tal reservar alguns minutos para ler?</string>
+    <string name="notice_review">Você tem cartões para revisar hoje.</string>
+    <string name="notice_both">Sua leitura e seus cartões de hoje esperam por você.</string>
+</resources>

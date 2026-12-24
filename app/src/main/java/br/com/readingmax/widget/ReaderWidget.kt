@@ -44,7 +44,7 @@ abstract class ReaderWidget : AppWidgetProvider() {
 const val WIDGET_TARGET = "br.com.readingmax.WIDGET_TARGET"
 const val HIDE_BOOKS = "widget_privacy"
 
-private fun Context.openReader(target: String): PendingIntent {
+internal fun Context.openReader(target: String): PendingIntent {
     val intent = Intent(this, MainActivity::class.java)
         .setAction("$packageName.widget.$target")
         .putExtra(WIDGET_TARGET, target)
