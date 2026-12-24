@@ -153,7 +153,6 @@ data class Library(
     val sessions: List<Session>,
     val timer: Timer?,
 ) {
-    val plan get() = plans.firstOrNull()
     val byBook = books.associateBy { it.id }
     val byReading = readings.associateBy { it.id }
     private val sessionsByReading = sessions.groupBy { it.readingId }
@@ -161,6 +160,10 @@ data class Library(
         Volume(byBook.getValue(reading.bookId), reading, sessionsByReading[reading.id].orEmpty())
     }.sortedByDescending { it.lastActivity }
     val current = volumes.filter { it.reading.status == ReadingStatus.READING }
+    val plan = plans.firstOrNull()?.let { saved ->
+        if (saved.preferredBook == null || current.any { it.book.id == saved.preferredBook }) saved
+        else saved.copy(preferredBook = null)
+    }
     val active = volumes.firstOrNull { it.reading.id == timer?.readingId }
     val next = active ?: current.firstOrNull { it.book.id == plan?.preferredBook } ?: current.firstOrNull()
     fun planOn(day: LocalDate) = plans.firstOrNull { it.since <= day.toEpochDay() }

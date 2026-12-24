@@ -1,0 +1,41 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="176dp"
+    android:viewportWidth="320" android:viewportHeight="176">
+    <!-- Janela em arco, céu e morros -->
+    <path android:fillColor="#E8DDC4" android:pathData="M106,151V76A68,68 0,0 1,242 76V151Z" />
+    <path android:fillColor="#F9EBD2" android:pathData="M114,151V76A60,60 0,0 1,234 76V151Z" />
+    <path android:fillColor="#EFA767" android:pathData="M174,59a19,19 0,1 1,38 0a19,19 0,1 1,-38 0" />
+    <path android:fillColor="#ADBEA2" android:pathData="M114,84C149,62 167,99 198,87Q222,79 234,60V151H114Z" />
+    <path android:fillColor="#72917B" android:pathData="M114,102C151,94 166,124 199,103Q217,92 234,91V151H114Z" />
+    <path android:fillColor="#466853" android:pathData="M114,121C150,96 174,132 214,117L234,111V151H114Z" />
+    <path android:strokeColor="#E8DDC4" android:strokeWidth="4" android:pathData="M163,17V151M111,77H236" />
+    <!-- Vaso e folhas -->
+    <path android:strokeColor="#466853" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M72,107Q68,67 49,52M73,106Q78,58 91,38M79,104Q89,78 105,72" />
+    <path android:fillColor="#325745" android:pathData="M69,83Q33,83 32,48Q65,49 69,83M75,87Q63,55 97,26Q103,55 75,87M77,110Q82,71 119,64Q111,93 77,110" />
+    <path android:fillColor="#839B78" android:pathData="M69,104Q37,102 26,78Q60,76 69,104M71,68Q51,46 63,27Q83,41 71,68" />
+    <path android:strokeColor="#B0C09D" android:strokeWidth="1.2" android:pathData="M69,82L41,57M80,75L93,39M83,100L108,74" />
+    <path android:fillColor="#B36242" android:pathData="M48,102H97L92,144Q91,151 84,151H61Q54,151 53,144Z" />
+    <path android:fillColor="#D9895D" android:pathData="M46,100Q46,97 49,97H96Q99,97 99,100V108H46Z" />
+    <path android:strokeColor="#EDBC8D" android:strokeWidth="2" android:pathData="M61,114L63,140M69,114L70,140M77,114L76,140M85,114L83,140" />
+    <!-- Livros fechados e marcador -->
+    <path android:fillColor="#213E35" android:pathData="M103,127H214V151H103Q94,151 94,139Q94,127 103,127Z" />
+    <path android:fillColor="#F5E6C5" android:pathData="M108,131H212Q208,139 212,147H108Q102,147 102,139Q102,131 108,131Z" />
+    <path android:fillColor="#C17A41" android:pathData="M106,109H202Q211,109 211,118Q211,127 202,127H106Z" />
+    <path android:fillColor="#FFEECF" android:pathData="M108,112H199Q205,112 205,118Q205,124 199,124H108Q111,118 108,112" />
+    <path android:fillColor="#973F2C" android:pathData="M169,118H180V143L174.5,138L169,143Z" />
+    <path android:fillColor="#465D51" android:pathData="M115,110L128,72L144,78L131,110Z" />
+    <path android:fillColor="#F2D097" android:pathData="M121,90L135,96L134,99L120,93Z" />
+    <!-- Livro aberto -->
+    <path android:fillColor="#8F492E" android:pathData="M116,79L159,93L167,92L217,86L199,108L118,108Z" />
+    <path android:fillColor="#FFF8E5" android:pathData="M118,77Q141,78 163,94Q183,77 215,81L203,103Q184,99 161,106Q139,99 113,102Z" />
+    <path android:fillColor="#E4D3B2" android:pathData="M163,94Q183,77 215,81L203,103Q184,99 161,106Z" />
+    <path android:strokeColor="#BEAA86" android:strokeWidth="1.25" android:pathData="M125,86Q143,87 155,95 M124,91Q141,91 154,99 M171,95Q187,87 203,87 M171,99Q187,92 201,92" />
+    <!-- Caneca -->
+    <path android:strokeColor="#A1663C" android:strokeWidth="6" android:pathData="M256,116Q283,110 276,128Q271,139 256,136" />
+    <path android:fillColor="#E6B867" android:pathData="M218,110H263V136Q262,151 247,151H234Q218,150 218,136Z" />
+    <path android:fillColor="#A66135" android:pathData="M218,110Q239,104 263,110Q241,116 218,110Z" />
+    <path android:strokeColor="#D7AD76" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M242,100C229,91 249,88 241,78 M252,101C243,95 260,88 252,78" />
+    <path android:fillColor="#785039" android:pathData="M26,151H294Q298,151 298,155Q298,159 294,159H26Q22,159 22,155Q22,151 26,151Z" />
+    <path android:fillColor="#60402E" android:pathData="M48,159H65V171Z M254,159H271L254,171Z" />
+</vector>

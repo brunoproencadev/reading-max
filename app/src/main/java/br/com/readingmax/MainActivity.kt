@@ -4,26 +4,87 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import br.com.readingmax.domain.Appearance
+import br.com.readingmax.ui.PlanEditor
 import br.com.readingmax.ui.ReadingTheme
+import br.com.readingmax.ui.ReaderNavigation
+import java.time.LocalDateTime
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    private val model by viewModels<LibraryViewModel>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { ReadingTheme { ReadingMax() } }
-    }
-}
-
-@Composable
-fun ReadingMax() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(stringResource(R.string.app_name))
+        setContent {
+            val library by model.library.collectAsStateWithLifecycle()
+            val dark = when (library?.preferences?.appearance) {
+                Appearance.LIGHT -> false
+                Appearance.DARK -> true
+                else -> isSystemInDarkTheme()
+            }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            val time by produceState(LocalDateTime.now(), lifecycle) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        value = LocalDateTime.now()
+                        delay(60_000L - value.second * 1000L)
+                    }
+                }
+            }
+            ReadingTheme(dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(
+                        Modifier.fillMaxSize().safeDrawingPadding(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        val current = library
+                        Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
+                            when {
+                                current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                                current.plan == null -> PlanEditor(null, time.toLocalDate(), ::finish) {
+                                    model.save { setPlan(it) }
+                                }
+                                else -> ReaderNavigation(current, model, time)
+                            }
+                        }
+                        model.error?.let { message ->
+                            val retry = message == R.string.load_error
+                            AlertDialog(
+                                onDismissRequest = { if (!retry) model.dismissError() },
+                                title = { Text(stringResource(if (retry) R.string.app_name else R.string.error_title)) },
+                                text = { Text(stringResource(message)) },
+                                confirmButton = {
+                                    TextButton(onClick = { if (retry) model.observe() else model.dismissError() }) {
+                                        Text(stringResource(if (retry) R.string.retry else R.string.close))
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

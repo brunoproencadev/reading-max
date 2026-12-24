@@ -1,0 +1,39 @@
+<resources>
+    <string name="welcome_head">Um tempo para ler.</string>
+    <string name="welcome_text">Monte um plano de leitura que caiba na sua rotina. Você pode ajustar tudo depois.</string>
+    <string name="what_name">Como quer ser chamado?</string>
+    <string name="begin_plan">Montar meu plano</string>
+    <string name="purpose">O que você quer ler?</string>
+    <string name="objective">Meu objetivo de leitura</string>
+    <string name="interests">Gêneros favoritos</string>
+    <string name="interests_hint">Escolha quantos quiser ou informe outros gêneros.</string>
+    <string name="other_genres">Outros gêneros, separados por vírgula</string>
+    <string name="preferred_formats">Quais formatos você usa?</string>
+    <string name="routine_title">Quando você lê?</string>
+    <string name="routine_help">Informe quantos minutos costuma ter por dia. Use zero para os dias de descanso.</string>
+    <string name="daily_minutes">Minutos por dia</string>
+    <string name="days_custom">Ajustar cada dia</string>
+    <string name="preferred_shift">Melhor turno</string>
+    <string name="routine_error">Informe um valor entre 0 e 1.440.</string>
+    <string name="step">Etapa %1$d de 4</string>
+    <string name="history_title">Seu ponto de partida</string>
+    <string name="history_prompt">Quantos livros você terminou nos últimos 12 meses?</string>
+    <string name="history_text">Livros concluídos</string>
+    <string name="history_hint">Se não lembrar, deixe o campo em branco. Se ainda não concluiu nenhum, informe zero.</string>
+    <string name="week_total">%1$d min por semana</string>
+    <string name="forecast_help">Depois de uma sessão com progresso e duração, o app poderá estimar quantos livros cabem na sua rotina.</string>
+    <string name="use_plan">Usar este plano</string>
+    <string name="no_days">Sua rotina está em pausa. Você pode registrar sessões mesmo assim.</string>
+    <string name="change_days">Escolher dias</string>
+    <string name="goals_prompt">Por exemplo, criar o hábito de ler antes de dormir.</string>
+    <string-array name="starter_genres">
+        <item>Romance</item>
+        <item>História</item>
+        <item>Fantasia</item>
+        <item>Filosofia</item>
+        <item>Ciência</item>
+        <item>Biografia</item>
+        <item>Negócios</item>
+        <item>Psicologia</item>
+    </string-array>
+</resources>
