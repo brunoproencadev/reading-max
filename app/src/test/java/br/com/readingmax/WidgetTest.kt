@@ -1,0 +1,66 @@
+package br.com.readingmax
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import br.com.readingmax.domain.*
+import br.com.readingmax.ui.writePng
+import br.com.readingmax.widget.widgetViews
+import java.io.File
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "pt-rBR-w412dp-h892dp-320dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WidgetTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val day = LocalDate.of(2026, 12, 21)
+    private val books = listOf("Tempo de maré", "O último trem", "Cartas de Clara", "Caderno de estrelas",
+        "Amanhã", "Casa do vento").map { Book(title = it, author = "Ana Moraes", length = 180) }
+    private val attempts = books.map { Reading(bookId = it.id, status = ReadingStatus.READING) }
+    private val library = Library(listOf(Plan(since = day.toEpochDay())), Preferences(), books, attempts,
+        listOf(Session(readingId = attempts.first().id, day = day.toEpochDay(), start = 40, end = 72, seconds = 900)), null)
+
+    private fun render(layout: Int, hidden: Boolean = false): View {
+        val views = runBlocking { app.widgetViews(layout, library, day, hidden) }
+        return views.apply(app, FrameLayout(app))
+    }
+
+    private fun View.preview(name: String, width: Int, height: Int) {
+        measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        layout(0, 0, width, height)
+        val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        draw(Canvas(image))
+        val file = File("build/preview/widget-$name.png")
+        file.parentFile!!.mkdirs()
+        image.writePng(file.outputStream())
+    }
+
+    @Test fun goalAndPrivateLibraryUseTheSameSnapshot() {
+        val goal = render(R.layout.widget_goal)
+        val current = render(R.layout.widget_book)
+        val shelf = render(R.layout.widget_shelf)
+        assertEquals(15, goal.findViewById<ProgressBar>(R.id.widget_progress).progress)
+        assertEquals("15 de 30 min", goal.findViewById<TextView>(R.id.widget_minutes).text)
+        assertEquals(books.first().title, current.findViewById<TextView>(R.id.widget_label).text)
+        assertEquals("Pág. 72 de 180", current.findViewById<TextView>(R.id.widget_minutes).text)
+        assertEquals(books.first().title, shelf.findViewById<View>(R.id.cover_1).contentDescription)
+        assertEquals(View.GONE, render(R.layout.widget_book, true).findViewById<View>(R.id.widget_cover).visibility)
+        assertEquals(View.INVISIBLE, render(R.layout.widget_shelf, true).findViewById<View>(R.id.cover_1).visibility)
+        goal.preview("meta", 296, 256)
+        current.preview("livro", 640, 256)
+        shelf.preview("estante", 640, 600)
+    }
+}

@@ -32,7 +32,8 @@ private enum class Tab(val route: String, val icon: Int, val label: Int) {
 }
 
 @Composable
-fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateTime) {
+fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateTime,
+    widgetTarget: String?, consumed: () -> Unit) {
     val nav = rememberNavController()
     val plan = requireNotNull(library.plan)
     val today = time.toLocalDate()
@@ -47,6 +48,16 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
         open("add")
     }
     val detail: (String) -> Unit = { open("book/$it") }
+    LaunchedEffect(widgetTarget) {
+        if (widgetTarget != null) {
+            when (widgetTarget) {
+                "today", "shelf" -> open(widgetTarget)
+                in library.byBook -> detail(widgetTarget)
+                else -> open("shelf")
+            }
+            consumed()
+        }
+    }
     val manual: (String) -> Unit = { open("log/$it") }
     val editSession: (String) -> Unit = { open("session/$it") }
     fun timer(readingId: String) {
@@ -86,7 +97,7 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 ProfileScreen(library, today, { open("plan") }, { open("editPlan") }, { open("settings") }, editSession)
             }
             composable("settings") {
-                SettingsScreen(library.preferences, back) { change ->
+                SettingsScreen(library.preferences, back, model.privateWidgets, model::setWidgetPrivacy) { change ->
                     model.save(exclusive = false) { updatePreferences(change) }
                 }
             }

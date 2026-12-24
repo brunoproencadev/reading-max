@@ -100,7 +100,8 @@ private fun Metric(label: Int, value: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(prefs: Preferences, back: () -> Unit, update: (Preferences.() -> Preferences) -> Unit) {
+fun SettingsScreen(prefs: Preferences, back: () -> Unit, privateWidgets: Boolean,
+    widgetPrivacy: (Boolean) -> Unit, update: (Preferences.() -> Preferences) -> Unit) {
     Page {
         PageHeader(stringResource(R.string.settings), back)
         Section(stringResource(R.string.app_theme))
@@ -121,6 +122,9 @@ fun SettingsScreen(prefs: Preferences, back: () -> Unit, update: (Preferences.()
             SwitchRow(stringResource(R.string.book_first_option), prefs.bookFirst) { update { copy(bookFirst = it) } }
         }
         Secondary(R.string.restore_panel) { update { Preferences(appearance = appearance) } }
+        Section(stringResource(R.string.widget_section))
+        Hint(stringResource(R.string.widget_help))
+        SwitchRow(stringResource(R.string.widget_private), privateWidgets, widgetPrivacy)
         Hint(stringResource(R.string.private_profile))
     }
 }

@@ -1,6 +1,7 @@
 package br.com.readingmax
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,16 +25,24 @@ import br.com.readingmax.domain.Appearance
 import br.com.readingmax.ui.PlanEditor
 import br.com.readingmax.ui.ReadingTheme
 import br.com.readingmax.ui.ReaderNavigation
+import br.com.readingmax.widget.WIDGET_TARGET
 import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    private var widgetTarget by mutableStateOf<String?>(null)
     private val model by viewModels<LibraryViewModel> {
         viewModelFactory { initializer { LibraryViewModel(application as ReadingApplication) } }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        widgetTarget = intent.getStringExtra(WIDGET_TARGET)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) widgetTarget = intent.getStringExtra(WIDGET_TARGET)
         enableEdgeToEdge()
         setContent {
             val library by model.library.collectAsStateWithLifecycle()
@@ -70,7 +79,7 @@ class MainActivity : ComponentActivity() {
                                 current.plan == null -> PlanEditor(null, time.toLocalDate(), ::finish) {
                                     model.save { setPlan(it) }
                                 }
-                                else -> ReaderNavigation(current, model, time)
+                                else -> ReaderNavigation(current, model, time, widgetTarget) { widgetTarget = null }
                             }
                         }
                         model.error?.let { message ->

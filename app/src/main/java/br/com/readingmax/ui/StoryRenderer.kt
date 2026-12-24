@@ -15,6 +15,7 @@ import br.com.readingmax.R
 import br.com.readingmax.domain.Book
 import coil.imageLoader
 import coil.request.ImageRequest
+import coil.request.CachePolicy
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -28,9 +29,10 @@ data class StoryOptions(
     val signature: String,
 )
 
-suspend fun Context.catalogCover(book: Book, width: Int): Bitmap? {
+suspend fun Context.catalogCover(book: Book, width: Int, offline: Boolean = false): Bitmap? {
     if (book.coverUrl.isBlank()) return null
     val request = ImageRequest.Builder(this).data(book.coverUrl).allowHardware(false)
+        .networkCachePolicy(if (offline) CachePolicy.DISABLED else CachePolicy.ENABLED)
         .size(width, width * 3 / 2).build()
     return imageLoader.execute(request).drawable?.toBitmap()
 }

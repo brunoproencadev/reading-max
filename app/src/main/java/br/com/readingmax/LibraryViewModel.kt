@@ -11,6 +11,8 @@ import br.com.readingmax.domain.Book
 import br.com.readingmax.data.LibraryConflict
 import br.com.readingmax.data.LibraryRepository
 import br.com.readingmax.domain.Library
+import br.com.readingmax.widget.HIDE_BOOKS
+import br.com.readingmax.widget.updateWidgets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,21 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
     private val state = MutableStateFlow<Library?>(null)
     val library = state.asStateFlow()
     private var observer: Job? = null
+    private val widgetSettings = app.getSharedPreferences("widgets", android.content.Context.MODE_PRIVATE)
+    var privateWidgets by mutableStateOf(widgetSettings.getBoolean(HIDE_BOOKS, false))
+        private set
+    private var refresh: Job? = null
+
+    fun setWidgetPrivacy(hidden: Boolean) {
+        privateWidgets = hidden
+        widgetSettings.edit().putBoolean(HIDE_BOOKS, hidden).apply()
+        state.value?.let(::refreshWidgets)
+    }
+
+    private fun refreshWidgets(data: Library) {
+        refresh?.cancel()
+        refresh = viewModelScope.launch { updateWidgets(app, data) }
+    }
 
     var error by mutableStateOf<Int?>(null)
         private set
@@ -40,7 +57,10 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
         observer = viewModelScope.launch {
             app.repository.library
                 .catch { error = R.string.load_error }
-                .collect { state.value = it }
+                .collect {
+                    state.value = it
+                    refreshWidgets(it)
+                }
         }
     }
 

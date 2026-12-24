@@ -1,0 +1,26 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_paper" android:gravity="center_vertical" android:padding="14dp"
+    android:orientation="vertical">
+    <TextView android:id="@+id/widget_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/app_name" android:fontFamily="serif" android:textStyle="bold" android:textSize="16sp"
+        android:textColor="#FFF4DD" android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="bottom" android:paddingTop="6dp">
+        <ImageView android:id="@+id/cover_1" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:paddingHorizontal="5dp" android:scaleType="fitEnd" android:contentDescription="@string/view_book" />
+        <ImageView android:id="@+id/cover_2" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:paddingHorizontal="5dp" android:scaleType="fitEnd" android:contentDescription="@string/view_book" />
+        <ImageView android:id="@+id/cover_3" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:paddingHorizontal="5dp" android:scaleType="fitEnd" android:contentDescription="@string/view_book" />
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="5dp" android:background="#BD875C" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="bottom" android:paddingTop="6dp">
+        <ImageView android:id="@+id/cover_4" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:paddingHorizontal="5dp" android:scaleType="fitEnd" android:contentDescription="@string/view_book" />
+        <ImageView android:id="@+id/cover_5" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:paddingHorizontal="5dp" android:scaleType="fitEnd" android:contentDescription="@string/view_book" />
+        <ImageView android:id="@+id/cover_6" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="match_parent" android:paddingHorizontal="5dp" android:scaleType="fitEnd" android:contentDescription="@string/view_book" />
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="5dp" android:background="#BD875C" />
+</LinearLayout>

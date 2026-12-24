@@ -61,14 +61,17 @@ val Shift.label: Int get() = when (this) {
     Shift.EVENING -> R.string.evening
 }
 
-@Composable
-fun positionLabel(book: Book, at: Int): String = when (book.format) {
-    Format.PRINT -> if (book.length != null) stringResource(R.string.page_of, at, book.length)
-        else stringResource(R.string.page_at, at)
-    Format.DIGITAL -> stringResource(R.string.percent_value, at)
-    Format.AUDIO -> if (book.length != null) stringResource(R.string.audio_of, at, book.length)
-        else stringResource(R.string.min_value, at)
+fun android.content.Context.positionText(book: Book, at: Int): String = when (book.format) {
+    Format.PRINT -> if (book.length != null) getString(R.string.page_of, at, book.length)
+        else getString(R.string.page_at, at)
+    Format.DIGITAL -> getString(R.string.percent_value, at)
+    Format.AUDIO -> if (book.length != null) getString(R.string.audio_of, at, book.length)
+        else getString(R.string.min_value, at)
 }
+
+@Composable
+fun positionLabel(book: Book, at: Int): String =
+    androidx.compose.ui.platform.LocalContext.current.positionText(book, at)
 
 @Composable
 fun duration(seconds: Long): String = when {
