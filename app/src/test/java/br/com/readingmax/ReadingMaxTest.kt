@@ -367,6 +367,31 @@ class ReadingMaxTest {
         assertEquals(0, runBlocking { repository.snapshot().books.size })
     }
 
+    @Test fun noteCanBecomeAnEditableCardWithoutLosingItsSource() {
+        seedBooks()
+        click("O vale dos girassóis")
+        click("Caderno")
+        click("Nova anotação")
+        enter("Páginas", "12")
+        enter("Nota", "Uma lembrança do livro.")
+        click("Salvar")
+        click("Transformar em pergunta")
+        await("Resposta")
+        compose.onNode(hasSetTextAction() and hasText("Resposta")).assertTextContains("Uma lembrança do livro.")
+        click("Como você explicaria esta ideia com suas palavras?")
+        enter("Pergunta", "Qual foi a ideia da página 12?")
+        click("Salvar")
+        await("Revisar agora")
+        val entries = runBlocking { repository.snapshot().entries }
+        val note = entries.single { it.kind == EntryKind.NOTE }
+        val card = entries.single { it.kind == EntryKind.CARD }
+        assertEquals("Uma lembrança do livro.", note.body)
+        assertEquals(note.body, card.body)
+        assertEquals(note.readingId, card.readingId)
+        assertEquals(12, card.position)
+        assertEquals("Qual foi a ideia da página 12?", card.question)
+    }
+
     @Test fun makeAndReviewACardWithoutExposingTheAnswerFirst() {
         seedBooks()
         click("O vale dos girassóis")

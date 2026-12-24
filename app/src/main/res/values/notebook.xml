@@ -13,8 +13,9 @@
     <string name="notebook_empty">Guarde uma nota, trecho ou resumo. Use cartões para praticar a lembrança sem ver a resposta.</string>
     <string name="notebook_remove">Excluir anotação?</string>
     <string name="notebook_remove_body">O texto e o histórico de revisões deste item também serão apagados.</string>
-    <string name="candidate_fiction">Uma ideia para começar · o que mudou para o personagem até aqui?</string>
-    <string name="candidate_general">Uma ideia para começar · como você explicaria este conceito com suas palavras?</string>
+    <string name="prompt_hint">Toque para usar ou adaptar a sugestão.</string>
+    <string name="candidate_fiction">O que mudou para o personagem até aqui?</string>
+    <string name="candidate_general">Como você explicaria esta ideia com suas palavras?</string>
     <string name="review_pending">Revisões de hoje</string>
     <string name="review_next">Próxima revisão · %1$s</string>
     <string name="review_due">Para revisar · %1$d</string>

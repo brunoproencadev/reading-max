@@ -59,7 +59,10 @@ fun NotebookScreen(
     if (editor) {
         androidx.activity.compose.BackHandler { editor = false }
         val editing = entries.find { it.id == activeId }
-        val initialNote = notes.find { it.id == sourceNote }
+        val initialNote = entries.find { it.id == sourceNote } ?: notes.find { it.id == sourceNote }?.let {
+            Entry(id = it.id, readingId = it.readingId, kind = EntryKind.NOTE, body = it.note,
+                day = it.day, position = it.end)
+        }
         EntryForm(volume, today, editing, kind, initialNote, back = { editor = false },
             save = { save(it, editing != null) { editor = false } }, remove = remove)
         LaunchedEffect(entries) {
@@ -94,6 +97,11 @@ fun NotebookScreen(
                         else stringResource(R.string.review_next, LocalDate.ofEpochDay(last?.nextDay ?: entry.day).label()))
                 } else Text(entry.body, maxLines = 6, overflow = TextOverflow.Ellipsis)
             }
+            if (entry.kind != EntryKind.CARD) {
+                TextButton(onClick = { openEditor(initial = EntryKind.CARD, source = entry.id) }) {
+                    Text(stringResource(R.string.turn_card))
+                }
+            }
         }
         if (notes.isNotEmpty()) item { Section(stringResource(R.string.all_sessions)) }
         items(notes, key = { it.id }) { note ->
@@ -120,7 +128,7 @@ private fun EntryForm(
     today: LocalDate,
     existing: Entry?,
     initial: EntryKind,
-    source: Session?,
+    source: Entry?,
     back: () -> Unit,
     save: (Entry) -> Unit,
     remove: (Entry) -> Unit,
@@ -128,11 +136,11 @@ private fun EntryForm(
     val book = volume.book
     val id = rememberSaveable { existing?.id ?: newId() }
     var kind by rememberSaveable { mutableStateOf(initial) }
-    var body by rememberSaveable { mutableStateOf(existing?.body ?: source?.note.orEmpty()) }
+    var body by rememberSaveable { mutableStateOf(existing?.body ?: source?.body.orEmpty()) }
     var question by rememberSaveable { mutableStateOf(existing?.question.orEmpty()) }
     var position by rememberSaveable {
-        mutableStateOf(if (existing != null) existing.position?.toString().orEmpty()
-            else (source?.end ?: volume.position).toString())
+        val origin = existing ?: source
+        mutableStateOf(if (origin == null) volume.position.toString() else origin.position?.toString().orEmpty())
     }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val invalid = position.isNotEmpty() && position.toIntOrNull() !in 0..(book.limit ?: 1_000_000)
@@ -143,7 +151,11 @@ private fun EntryForm(
         remove(existing)
     }
     Page {
-        PageHeader(stringResource(if (existing != null) R.string.edit_entry else R.string.note_add), back) {
+        PageHeader(stringResource(when {
+            existing != null -> R.string.edit_entry
+            card -> R.string.memory_add
+            else -> R.string.note_add
+        }), back) {
             if (existing != null) ActionIcon(R.drawable.ic_trash, R.string.notebook_remove) { deleting = true }
         }
         Text(book.title, style = MaterialTheme.typography.titleLarge)
@@ -155,9 +167,16 @@ private fun EntryForm(
         Field(position, book.format.unit, number = true, max = 7,
             error = if (invalid) stringResource(R.string.position_error, book.limit ?: 1_000_000) else null) { position = it }
         if (card) {
-            val fiction = book.genre.searchKey() in listOf("fantasia", "romance", "ficcao", "conto", "terror")
-            Hint(stringResource(if (fiction) R.string.candidate_fiction else R.string.candidate_general))
             Field(question, R.string.question, lines = 2) { question = it }
+            if (question.isBlank()) {
+                val fiction = book.genre.searchKey() in listOf("fantasia", "romance", "ficcao", "conto",
+                    "ficcao cientifica", "contos", "terror", "suspense", "misterio")
+                val prompt = stringResource(if (fiction) R.string.candidate_fiction else R.string.candidate_general)
+                Column {
+                    Hint(stringResource(R.string.prompt_hint))
+                    TextButton(onClick = { question = prompt }) { Text(prompt) }
+                }
+            }
         }
         Field(body, if (card) R.string.answer else kind.label, lines = 5, max = 10000) { body = it }
         Primary(R.string.save, R.drawable.ic_check, enabled = body.isNotBlank() && (!card || question.isNotBlank()) && !invalid) {
