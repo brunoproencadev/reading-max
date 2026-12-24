@@ -247,4 +247,28 @@ class ReadingMaxTest {
         compose.onNode(hasSetTextAction() and hasText("ISBN")).assertTextContains("9788525406798")
         assertEquals(0, runBlocking { repository.snapshot().books.size })
     }
+
+    @Test fun makeAndReviewACardWithoutExposingTheAnswerFirst() {
+        seedBooks()
+        click("O vale dos girassóis")
+        click("Caderno")
+        tab("Criar cartão")
+        await("Pergunta")
+        enter("Pergunta", "Quem voltou?")
+        enter("Resposta", "A vizinha de Clara.")
+        click("Salvar")
+        await("Revisar agora")
+        tab("Revisar agora")
+        await("Ver resposta")
+        compose.onNodeWithText("A vizinha de Clara.").assertDoesNotExist()
+        capture("revisao")
+        click("Ver resposta")
+        compose.onNodeWithText("A vizinha de Clara.").assertExists()
+        click("Lembrei")
+        await("Revisões em dia")
+        click("Concluir")
+        await("Histórico de revisões")
+        val state = runBlocking { repository.snapshot() }
+        assertEquals(Recall.EASY, state.attempts.single().result)
+    }
 }

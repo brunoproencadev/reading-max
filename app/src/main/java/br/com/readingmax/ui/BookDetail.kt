@@ -32,6 +32,7 @@ fun BookDetail(
     manual: () -> Unit,
     editSession: (String) -> Unit,
     story: (String) -> Unit,
+    notebook: () -> Unit,
 ) {
     val book = volume.book
     val reading = volume.reading
@@ -63,6 +64,7 @@ fun BookDetail(
     key(reading.id) {
         Page {
             PageHeader(stringResource(reading.status.label), back) {
+                ActionIcon(R.drawable.ic_cards, R.string.notebook_book, notebook)
                 if (!running) {
                     ActionIcon(R.drawable.ic_edit, R.string.book_edit, edit)
                     ActionIcon(R.drawable.ic_trash, R.string.remove_book) { removing = true }
@@ -86,6 +88,7 @@ fun BookDetail(
                 SessionActions(library, volume, timer, manual)
                 if (!running) Secondary(R.string.finish_book) { confirming = true }
             }
+            Secondary(R.string.notebook, notebook)
             HorizontalDivider()
             Section(stringResource(R.string.reading_history))
             if (volume.sessions.isEmpty() && !finished) Hint(stringResource(R.string.note_empty))

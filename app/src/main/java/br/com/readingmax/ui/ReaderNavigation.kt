@@ -74,7 +74,7 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
     Column {
         NavHost(nav, startDestination = "today", modifier = Modifier.weight(1f)) {
             composable("today") {
-                TodayScreen(library, time, { open("plan") }, add, detail, ::timer, manual)
+                TodayScreen(library, time, { open("plan") }, add, detail, ::timer, manual) { open("review/all") }
             }
             composable("plan") {
                 PlanScreen(library, today, back, edit = { open("editPlan") }) { updated ->
@@ -116,7 +116,8 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 if (volume != null) {
                     BookDetail(library, volume, model, back, edit = { open("editBook/${volume.book.id}") },
                         timer = { timer(volume.reading.id) }, manual = { manual(volume.reading.id) },
-                        editSession = editSession, story = { open("story/$it") })
+                        editSession = editSession, story = { open("story/$it") },
+                        notebook = { open("notebook/${volume.book.id}") })
                 } else MissingItem(back)
             }
             composable("story/{id}") { route ->
@@ -124,6 +125,18 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 if (reading != null && reading.status == ReadingStatus.FINISHED) {
                     StoryScreen(library.byBook.getValue(reading.bookId), reading, plan.name, back)
                 } else MissingItem(back)
+            }
+            composable("notebook/{id}") { route ->
+                val volume = library.volumes.find { it.book.id == route.arguments?.getString("id") }
+                if (volume != null) NotebookScreen(library, volume, today, back,
+                    practice = { open("review/${volume.book.id}") },
+                    save = { item, editing, close -> model.save(close) { saveEntry(item, editing) } },
+                    remove = { item -> model.save { deleteEntry(item.id) } },
+                ) else MissingItem(back)
+            }
+            composable("review/{id}") { route ->
+                val id = route.arguments?.getString("id")?.takeUnless { it == "all" }
+                PracticeScreen(library, today, id, back) { item, result -> model.save { review(item, result) } }
             }
             composable("editBook/{id}") { route ->
                 val volume = library.volumes.find { it.book.id == route.arguments?.getString("id") }

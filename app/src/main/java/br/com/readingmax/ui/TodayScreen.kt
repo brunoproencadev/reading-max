@@ -33,6 +33,7 @@ fun TodayScreen(
     open: (String) -> Unit,
     timer: (String) -> Unit,
     manual: (String) -> Unit,
+    review: () -> Unit,
 ) {
     val today = time.toLocalDate()
     val plan = requireNotNull(library.plan)
@@ -67,6 +68,12 @@ fun TodayScreen(
             Primary(R.string.add_book, R.drawable.ic_add, onClick = add)
         }
         if (library.preferences.bookFirst) DailyGoal(library, today, openPlan)
+        val due = library.dueCards(today.toEpochDay())
+        if (due.isNotEmpty()) {
+            Section(stringResource(R.string.review_pending))
+            Hint(stringResource(R.string.review_due, due.size))
+            Primary(R.string.practice_now, R.drawable.ic_cards, onClick = review)
+        }
         HorizontalDivider()
         if (library.preferences.showForecast) ForecastBlock(library, today)
         if (library.preferences.showNotes) library.sessions.firstOrNull { it.note.isNotBlank() }?.let { note ->
