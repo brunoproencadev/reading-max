@@ -28,6 +28,9 @@ fun BookDetail(
     model: LibraryViewModel,
     back: () -> Unit,
     edit: () -> Unit,
+    timer: () -> Unit,
+    manual: () -> Unit,
+    editSession: (String) -> Unit,
 ) {
     val book = volume.book
     val reading = volume.reading
@@ -79,15 +82,17 @@ fun BookDetail(
                 Section(stringResource(R.string.book_progress))
                 Text(positionLabel(book, volume.position))
                 volume.fraction?.let { Track(it) }
+                SessionActions(library, volume, timer, manual)
                 if (!running) Secondary(R.string.finish_book) { confirming = true }
             }
             HorizontalDivider()
             Section(stringResource(R.string.reading_history))
-            if (volume.sessions.isEmpty()) Hint(stringResource(R.string.note_empty))
+            if (volume.sessions.isEmpty() && !finished) Hint(stringResource(R.string.note_empty))
             else {
                 Text(stringResource(R.string.named_field, stringResource(R.string.reading_duration),
                     duration(volume.sessions.sumOf { it.seconds.toLong() })))
-                volume.sessions.forEach { session -> SessionLine(book, session) }
+                if (volume.sessions.isNotEmpty()) Hint(stringResource(R.string.session_tip))
+                volume.sessions.forEach { session -> SessionLine(book, session) { editSession(session.id) } }
             }
             val previous = library.readings.filter { it.bookId == book.id && it.id != reading.id }
             if (previous.isNotEmpty()) {
@@ -96,7 +101,9 @@ fun BookDetail(
                     old.finishedOn?.let { Text(stringResource(R.string.completed_date, LocalDate.ofEpochDay(it).label())) }
                     old.rating?.let { Hint(stringResource(R.string.rated, it)) }
                     if (old.review.isNotBlank()) Text(old.review)
-                    library.sessions.filter { it.readingId == old.id }.forEach { session -> SessionLine(book, session) }
+                    library.sessions.filter { it.readingId == old.id }.forEach { session ->
+                        SessionLine(book, session) { editSession(session.id) }
+                    }
                 }
             }
         }

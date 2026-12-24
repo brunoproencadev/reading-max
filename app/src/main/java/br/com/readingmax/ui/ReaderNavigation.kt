@@ -39,10 +39,23 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
     fun open(path: String) = nav.navigate(path) { launchSingleTop = true }
     val add: () -> Unit = { open("add") }
     val detail: (String) -> Unit = { open("book/$it") }
+    val manual: (String) -> Unit = { open("log/$it") }
+    val editSession: (String) -> Unit = { open("session/$it") }
+    fun timer(readingId: String) {
+        if (library.timer != null) open("timer")
+        else {
+            val start = model.now()
+            model.save(after = { open("timer") }) { startTimer(readingId, start) }
+        }
+    }
+    fun saved(bookId: String, fromTimer: Boolean, finished: Boolean) {
+        if (fromTimer) nav.popBackStack("timer", inclusive = true) else nav.popBackStack()
+        if (finished) detail(bookId)
+    }
     Column {
         NavHost(nav, startDestination = "today", modifier = Modifier.weight(1f)) {
             composable("today") {
-                TodayScreen(library, time, openPlan = { open("plan") }, add = add, open = detail)
+                TodayScreen(library, time, { open("plan") }, add, detail, ::timer, manual)
             }
             composable("plan") {
                 PlanScreen(library, today, back, edit = { open("editPlan") }) { updated ->
@@ -56,9 +69,7 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 ShelfScreen(library, add, detail)
             }
             composable("profile") {
-                ProfileScreen(library, today, { open("plan") }, { open("editPlan") }, { open("settings") }) { id ->
-                    library.sessions.find { it.id == id }?.let { detail(library.bookFor(it).id) }
-                }
+                ProfileScreen(library, today, { open("plan") }, { open("editPlan") }, { open("settings") }, editSession)
             }
             composable("settings") {
                 SettingsScreen(library.preferences, back) { change ->
@@ -75,7 +86,8 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
             composable("book/{id}") { route ->
                 val volume = library.volumes.find { it.book.id == route.arguments?.getString("id") }
                 if (volume != null) {
-                    BookDetail(library, volume, model, back, edit = { open("editBook/${volume.book.id}") })
+                    BookDetail(library, volume, model, back, edit = { open("editBook/${volume.book.id}") },
+                        timer = { timer(volume.reading.id) }, manual = { manual(volume.reading.id) }, editSession = editSession)
                 } else MissingItem(back)
             }
             composable("editBook/{id}") { route ->
@@ -83,6 +95,39 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 if (volume != null) {
                     BookEditor(library, volume, back) { book, reading ->
                         model.save(back) { saveBook(book, reading) }
+                    }
+                } else MissingItem(back)
+            }
+            composable("timer") {
+                val active = library.active
+                val timer = library.timer
+                if (active != null && timer != null) {
+                    TimerScreen(timer, active, model, back) { open("confirm/${timer.id}") }
+                } else MissingItem(back)
+            }
+            composable("confirm/{id}") { route ->
+                val timer = library.timer?.takeIf { it.id == route.arguments?.getString("id") }
+                val reading = library.active?.reading
+                if (timer != null && reading != null && !timer.running) {
+                    SessionEditor(library, reading, today, back, timer = timer, remove = {}) { log, finish ->
+                        model.save(after = { saved(reading.bookId, true, finish) }) { saveSession(log, finish) }
+                    }
+                } else MissingItem(back)
+            }
+            composable("log/{id}") { route ->
+                val reading = library.byReading[route.arguments?.getString("id")]
+                if (reading != null) {
+                    SessionEditor(library, reading, today, back, remove = {}) { log, finish ->
+                        model.save(after = { saved(reading.bookId, false, finish) }) { saveSession(log, finish) }
+                    }
+                } else MissingItem(back)
+            }
+            composable("session/{id}") { route ->
+                val session = library.sessions.find { it.id == route.arguments?.getString("id") }
+                if (session != null) {
+                    SessionEditor(library, library.byReading.getValue(session.readingId), today, back,
+                        editing = session, remove = { model.save(back) { removeSession(it) } }) { log, _ ->
+                        model.save(back) { saveSession(log, finish = false, editing = true) }
                     }
                 } else MissingItem(back)
             }

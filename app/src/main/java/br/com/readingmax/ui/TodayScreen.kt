@@ -31,6 +31,8 @@ fun TodayScreen(
     openPlan: () -> Unit,
     add: () -> Unit,
     open: (String) -> Unit,
+    timer: (String) -> Unit,
+    manual: (String) -> Unit,
 ) {
     val today = time.toLocalDate()
     val plan = requireNotNull(library.plan)
@@ -58,6 +60,7 @@ fun TodayScreen(
                 Text(stringResource(R.string.goal_units, positionLabel(next.book, next.position + goal.units)))
             }
             goal.completion?.let { Hint(stringResource(R.string.book_end, it.label())) }
+            SessionActions(library, next, { timer(next.reading.id) }, { manual(next.reading.id) })
         } else {
             Section(stringResource(R.string.book_empty))
             Hint(stringResource(R.string.book_empty_hint))
