@@ -97,4 +97,44 @@ class LibraryRepositoryTest {
         assertEquals(1, library.sessions.size)
         assertEquals(2, library.readings.size)
     }
+
+    @Test fun migrateV1KeepsSessionAndAcceptsReviewCards() = runBlocking {
+        val schema = org.json.JSONObject(java.io.File(
+            "schemas/br.com.readingmax.data.ReadingDatabase/1.json").readText()).getJSONObject("database")
+        context.openOrCreateDatabase(file, android.content.Context.MODE_PRIVATE, null).use { db ->
+            val tables = schema.getJSONArray("entities")
+            for (index in 0 until tables.length()) {
+                val table = tables.getJSONObject(index)
+                fun create(item: org.json.JSONObject) {
+                    db.execSQL(item.getString("createSql").replace("\${TABLE_NAME}", table.getString("tableName")))
+                }
+                create(table)
+                table.optJSONArray("indices")?.let { indices ->
+                    for (i in 0 until indices.length()) create(indices.getJSONObject(i))
+                }
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.execSQL("INSERT INTO books VALUES (?, 'Um livro', '', 'PRINT', 100, '', '', NULL, '', '', 1, '', '', 0)",
+                arrayOf(book.id))
+            db.execSQL("INSERT INTO readings VALUES (?, ?, 'READING', 0, 0, NULL, NULL, '')",
+                arrayOf(reading.id, book.id))
+            db.execSQL("INSERT INTO sessions VALUES (?, ?, ?, 0, 0, 10, 600, 'Ideia', 0)",
+                arrayOf<Any>(session.id, reading.id, day))
+            db.version = 1
+        }
+        val current = repository.snapshot()
+        assertEquals(10, current.next!!.position)
+        assertEquals("Ideia", current.sessions.single().note)
+        val card = Entry(readingId = reading.id, kind = EntryKind.CARD, question = "Por quê?", body = "Porque sim.", day = day)
+        repository.saveEntry(card, editing = false)
+        assertEquals(listOf(card), repository.snapshot().dueCards(day))
+        repository.review(card, Recall.EASY)
+        assertTrue(repository.snapshot().dueCards(day).isEmpty())
+        assertTrue(runCatching { repository.review(card, Recall.HARD) }.isFailure)
+        assertEquals(1, repository.snapshot().attempts.size)
+        repository.removeBook(book.id)
+        val after = repository.snapshot()
+        assertTrue(after.entries.isEmpty() && after.attempts.isEmpty())
+    }
 }

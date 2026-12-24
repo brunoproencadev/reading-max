@@ -60,7 +60,8 @@ fun BookEditor(
     val others = library.books.filterNot { it.id == original.id }
     val repeated = others.any { it.isbn == normalized }
     val formatLocked = editing != null &&
-        (editing.sessions.isNotEmpty() || library.readings.count { it.bookId == original.id } > 1)
+        (editing.sessions.isNotEmpty() || library.readings.count { it.bookId == original.id } > 1 ||
+            library.entries.any { it.readingId == reading.id })
     Page {
         PageHeader(stringResource(if (editing == null) R.string.add_book else R.string.book_edit), back)
         if (original.source.isNotBlank()) {

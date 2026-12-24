@@ -11,7 +11,7 @@ class LibraryConflict(val issue: Issue) : IllegalStateException(issue.name)
 class LibraryRepository(private val db: ReadingDatabase) {
     private val dao = db.library()
     val library = db.invalidationTracker
-        .createFlow("plans", "preferences", "books", "readings", "sessions", "timer")
+        .createFlow("plans", "preferences", "books", "readings", "sessions", "timer", "entries", "attempts")
         .map { snapshot() }
 
     suspend fun snapshot(): Library = db.withTransaction {
@@ -22,6 +22,8 @@ class LibraryRepository(private val db: ReadingDatabase) {
             dao.readings().map { it.reading },
             dao.sessions().map { it.session },
             dao.timer()?.timer,
+            dao.entries().map { it.entry },
+            dao.attempts().map { it.attempt },
         )
     }
 
@@ -52,12 +54,14 @@ class LibraryRepository(private val db: ReadingDatabase) {
             if (previous.reading.id != reading.id) throw LibraryConflict(Issue.OUTDATED)
             if (state.active?.book?.id == book.id) throw LibraryConflict(Issue.ACTIVE_TIMER)
             val earlier = state.readings.filter { it.bookId == book.id }
-            if (previous.book.format != book.format && (previous.sessions.isNotEmpty() || earlier.size > 1)) {
+            val entries = state.entries.filter { state.byReading[it.readingId]?.bookId == book.id }
+            if (previous.book.format != book.format && (previous.sessions.isNotEmpty() || earlier.size > 1 || entries.isNotEmpty())) {
                 throw LibraryConflict(Issue.FORMAT_LOCKED)
             }
             val limit = book.limit
             if (limit != null && (earlier.any { it.id != reading.id && it.initial > limit } ||
-                state.sessions.any { state.bookFor(it).id == book.id && maxOf(it.start, it.end) > limit })
+                state.sessions.any { state.bookFor(it).id == book.id && maxOf(it.start, it.end) > limit } ||
+                entries.any { (it.position ?: 0) > limit })
             ) throw LibraryConflict(Issue.EXTENT_TOO_SHORT)
         } else {
             require(state.byReading[reading.id] == null)
@@ -149,4 +153,24 @@ class LibraryRepository(private val db: ReadingDatabase) {
     }
 
     suspend fun discardTimer(id: String) = dao.clearTimer(id)
+
+    suspend fun saveEntry(entry: Entry, editing: Boolean) = db.withTransaction {
+        val state = snapshot()
+        val reading = state.byReading[entry.readingId] ?: throw LibraryConflict(Issue.OUTDATED)
+        val old = state.entries.find { it.id == entry.id }
+        if ((old != null) != editing || old != null && (old.readingId != entry.readingId || old.kind != entry.kind)) {
+            throw LibraryConflict(Issue.OUTDATED)
+        }
+        entry.validate(state.byBook.getValue(reading.bookId), LocalDate.now().toEpochDay())
+        dao.saveEntry(EntryRow(entry))
+    }
+
+    suspend fun deleteEntry(id: String) = dao.removeEntry(id)
+
+    suspend fun review(card: Entry, result: Recall) = db.withTransaction {
+        val state = snapshot()
+        val day = LocalDate.now().toEpochDay()
+        if (card !in state.dueCards(day)) throw LibraryConflict(Issue.OUTDATED)
+        dao.addAttempt(AttemptRow(card.answer(state.lastAnswers[card.id], result, day)))
+    }
 }

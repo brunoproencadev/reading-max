@@ -152,7 +152,10 @@ data class Library(
     val readings: List<Reading>,
     val sessions: List<Session>,
     val timer: Timer?,
+    val entries: List<Entry> = emptyList(),
+    val attempts: List<ReviewAttempt> = emptyList(),
 ) {
+    val lastAnswers = attempts.distinctBy { it.cardId }.associateBy { it.cardId }
     val byBook = books.associateBy { it.id }
     val byReading = readings.associateBy { it.id }
     private val sessionsByReading = sessions.groupBy { it.readingId }

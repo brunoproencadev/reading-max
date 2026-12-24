@@ -35,6 +35,20 @@ data class SessionRow(@Embedded val session: Session)
 )
 data class TimerRow(@Embedded val timer: Timer, @PrimaryKey val slot: Int = 1)
 
+@Entity(
+    tableName = "entries", primaryKeys = ["id"],
+    foreignKeys = [ForeignKey(ReadingRow::class, ["id"], ["readingId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("readingId")],
+)
+data class EntryRow(@Embedded val entry: Entry)
+
+@Entity(
+    tableName = "attempts", primaryKeys = ["id"],
+    foreignKeys = [ForeignKey(EntryRow::class, ["id"], ["cardId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["cardId", "day"], unique = true)],
+)
+data class AttemptRow(@Embedded val attempt: ReviewAttempt)
+
 class PlanConverters {
     @TypeConverter fun minutes(value: List<Int>) = value.joinToString(",")
     @TypeConverter fun parseMinutes(value: String) = value.split(",").map(String::toInt)
@@ -44,8 +58,9 @@ class PlanConverters {
 
 @Database(
     entities = [BookRow::class, ReadingRow::class, SessionRow::class, TimerRow::class,
-        PlanRow::class, PreferenceRow::class],
-    version = 1,
+        PlanRow::class, PreferenceRow::class, EntryRow::class, AttemptRow::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 @TypeConverters(PlanConverters::class)
@@ -72,6 +87,18 @@ interface LibraryDao {
 
     @Query("SELECT * FROM timer WHERE slot = 1")
     suspend fun timer(): TimerRow?
+
+    @Query("SELECT * FROM entries ORDER BY day DESC, rowid DESC")
+    suspend fun entries(): List<EntryRow>
+
+    @Query("SELECT * FROM attempts ORDER BY day DESC, rowid DESC")
+    suspend fun attempts(): List<AttemptRow>
+
+    @Upsert suspend fun saveEntry(row: EntryRow)
+    @Insert suspend fun addAttempt(row: AttemptRow)
+
+    @Query("DELETE FROM entries WHERE id = :id")
+    suspend fun removeEntry(id: String)
 
     @Insert suspend fun addPlan(row: PlanRow)
     @Upsert suspend fun savePreferences(row: PreferenceRow)
