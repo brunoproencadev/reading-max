@@ -104,7 +104,14 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 val volume = library.volumes.find { it.book.id == route.arguments?.getString("id") }
                 if (volume != null) {
                     BookDetail(library, volume, model, back, edit = { open("editBook/${volume.book.id}") },
-                        timer = { timer(volume.reading.id) }, manual = { manual(volume.reading.id) }, editSession = editSession)
+                        timer = { timer(volume.reading.id) }, manual = { manual(volume.reading.id) },
+                        editSession = editSession, story = { open("story/$it") })
+                } else MissingItem(back)
+            }
+            composable("story/{id}") { route ->
+                val reading = library.byReading[route.arguments?.getString("id")]
+                if (reading != null && reading.status == ReadingStatus.FINISHED) {
+                    StoryScreen(library.byBook.getValue(reading.bookId), reading, plan.name, back)
                 } else MissingItem(back)
             }
             composable("editBook/{id}") { route ->

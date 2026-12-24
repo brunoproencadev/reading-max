@@ -63,6 +63,7 @@ fun Canvas.drawJacket(book: Book, serif: Typeface, sans: Typeface) {
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = cloth.ink
             typeface = font
+            fontVariationSettings = if (font == serif) "'wght' 500" else "'wght' 600"
             textSize = size
         }
         val layout = StaticLayout.Builder.obtain(value, 0, value.length, text, 326)

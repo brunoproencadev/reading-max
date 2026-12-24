@@ -31,6 +31,7 @@ fun BookDetail(
     timer: () -> Unit,
     manual: () -> Unit,
     editSession: (String) -> Unit,
+    story: (String) -> Unit,
 ) {
     val book = volume.book
     val reading = volume.reading
@@ -76,7 +77,7 @@ fun BookDetail(
             if (book.source.isNotEmpty()) Hint(stringResource(R.string.edition_source, book.source))
             if (finished) {
                 reading.finishedOn?.let { Text(stringResource(R.string.completed_date, LocalDate.ofEpochDay(it).label())) }
-                Review(reading) { stars, note -> model.save { rate(reading.id, stars, note) } }
+                Review(reading, { story(reading.id) }) { stars, note -> model.save { rate(reading.id, stars, note) } }
                 Secondary(R.string.new_reading) { confirming = true }
             } else {
                 Section(stringResource(R.string.book_progress))
@@ -101,6 +102,7 @@ fun BookDetail(
                     old.finishedOn?.let { Text(stringResource(R.string.completed_date, LocalDate.ofEpochDay(it).label())) }
                     old.rating?.let { Hint(stringResource(R.string.rated, it)) }
                     if (old.review.isNotBlank()) Text(old.review)
+                    Secondary(R.string.story) { story(old.id) }
                     library.sessions.filter { it.readingId == old.id }.forEach { session ->
                         SessionLine(book, session) { editSession(session.id) }
                     }
@@ -111,7 +113,7 @@ fun BookDetail(
 }
 
 @Composable
-private fun Review(reading: Reading, save: (Int?, String) -> Unit) {
+private fun Review(reading: Reading, story: () -> Unit, save: (Int?, String) -> Unit) {
     var stars by rememberSaveable(reading.rating) { mutableStateOf(reading.rating) }
     var review by rememberSaveable(reading.review) { mutableStateOf(reading.review) }
     Section(stringResource(R.string.rating))
@@ -131,7 +133,8 @@ private fun Review(reading: Reading, save: (Int?, String) -> Unit) {
     Field(review, R.string.review, max = 10000, lines = 3) { review = it }
     if (stars != reading.rating || review != reading.review) {
         Primary(R.string.rating_save, R.drawable.ic_check) { save(stars, review) }
-    }
+        Hint(stringResource(R.string.story_resave))
+    } else Primary(R.string.story, R.drawable.ic_share, onClick = story)
 }
 
 @Composable
