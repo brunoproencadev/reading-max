@@ -33,6 +33,7 @@ fun CatalogScreen(
     select: (Book?) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf(initial.take(200)) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
     var hits by remember { mutableStateOf<List<CatalogHit>?>(null) }
     var previous by remember { mutableStateOf<List<CatalogHit>?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -40,6 +41,16 @@ fun CatalogScreen(
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val isbn = normalizeIsbn(query)
+    if (scanning) {
+        ScanScreen(back = { scanning = false }) {
+            query = it
+            hits = null
+            previous = null
+            failed = false
+            scanning = false
+        }
+        return
+    }
     val invalid = query.trim().matches(Regex("[0-9 Xx-]{10,}")) && isbn == null
     fun find(edition: CatalogHit? = null) {
         if (loading || invalid || query.isBlank()) return
@@ -77,6 +88,9 @@ fun CatalogScreen(
         }
         item {
             Primary(R.string.catalog_go, R.drawable.ic_search, enabled = !loading && !invalid && query.isNotBlank()) { find() }
+        }
+        item {
+            Secondary(R.string.scan_book) { scanning = true }
         }
         item {
             Secondary(R.string.catalog_manual) {

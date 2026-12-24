@@ -227,4 +227,24 @@ class ReadingMaxTest {
         assertEquals("Um capítulo importante", state.sessions.single().note)
         assertEquals(ReadingStatus.FINISHED, state.readings.single().status)
     }
+
+    @Test fun searchAndScannerCanBeCancelledWithoutCreatingBooks() {
+        seedBooks(0)
+        tab("Explorar")
+        await("Para sua próxima leitura")
+        capture("explorar")
+        tab("Buscar em catálogos")
+        await("Escanear livro")
+        enter("Título, autor ou ISBN", "9788525406790")
+        compose.onNodeWithText("Buscar").assertIsNotEnabled()
+        enter("Título, autor ou ISBN", "9788525406798")
+        compose.onNodeWithText("Buscar").assertIsEnabled()
+        tab("Escanear livro")
+        await("Fotografar")
+        click("Digitar os dados")
+        tab("Cadastrar manualmente")
+        await("Título")
+        compose.onNode(hasSetTextAction() and hasText("ISBN")).assertTextContains("9788525406798")
+        assertEquals(0, runBlocking { repository.snapshot().books.size })
+    }
 }

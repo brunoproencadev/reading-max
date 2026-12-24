@@ -1,0 +1,4 @@
+<paths>
+    <cache-path name="scans" path="scans/" />
+    <cache-path name="stories" path="stories/" />
+</paths>

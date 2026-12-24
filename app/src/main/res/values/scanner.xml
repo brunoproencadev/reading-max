@@ -1,0 +1,16 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
+    <string name="scan_book">Escanear livro</string>
+    <string name="camera">Fotografar</string>
+    <string name="select_photo">Escolher uma foto</string>
+    <string name="scan_instructions">Enquadre o código de barras ou uma única lombada, de perto e com boa luz. Uma foto da capa também serve.</string>
+    <string name="scan_privacy">O reconhecimento acontece no celular. A foto não é enviada ao catálogo. Você decide qual texto usar na busca.</string>
+    <string name="scan_active">Lendo a foto…</string>
+    <string name="scan_fail">Não consegui abrir a imagem. Tente outra foto ou digite os dados do livro.</string>
+    <string name="scan_camera_error">Não foi possível abrir a câmera. Você pode escolher uma foto.</string>
+    <string name="scan_empty">Não encontrei um ISBN válido nem texto legível. Aproxime a câmera ou tente a capa.</string>
+    <string name="scan_results">O que está escrito no livro?</string>
+    <string name="scan_help">Escolha um trecho para preencher a busca. Você poderá corrigir o texto antes de enviá-lo.</string>
+    <string name="scan_code">ISBN %1$s</string>
+    <string name="scan_manual">Digitar os dados</string>
+    <string name="scan_preview">Foto selecionada</string>
+</resources>

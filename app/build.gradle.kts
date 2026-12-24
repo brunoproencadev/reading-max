@@ -39,6 +39,8 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.coil)
     implementation(libs.okhttp)
+    implementation(libs.mlkit.barcode)
+    implementation(libs.mlkit.text)
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)
