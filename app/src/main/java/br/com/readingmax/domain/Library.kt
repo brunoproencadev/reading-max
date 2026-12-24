@@ -142,8 +142,11 @@ data class Timer(
 
     fun paused(now: ClockSample) = copy(accumulatedMs = elapsed(now), resumedAt = null)
 
-    fun resumed(now: ClockSample) =
+    fun resumed(now: ClockSample) = if (running) this else
         copy(resumedAt = now.uptime, boot = now.boot, wallAtResume = now.wall)
+
+    fun checkpoint(now: ClockSample): Timer =
+        if (!running || needsReview(now)) this else paused(now).resumed(now)
 }
 
 data class Volume(val book: Book, val reading: Reading, val sessions: List<Session>) {

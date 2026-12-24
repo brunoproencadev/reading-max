@@ -163,6 +163,13 @@ class LibraryRepository(private val db: ReadingDatabase) {
 
     suspend fun discardTimer(id: String) = dao.clearTimer(id)
 
+    suspend fun checkpointTimer(id: String, now: ClockSample) = db.withTransaction {
+        // A queued checkpoint may arrive after a pause, discard or new session.
+        val current = dao.timer()?.timer?.takeIf { it.id == id } ?: return@withTransaction
+        val updated = current.checkpoint(now)
+        if (updated != current) dao.saveTimer(TimerRow(updated))
+    }
+
     suspend fun saveEntry(entry: Entry, editing: Boolean) = db.withTransaction {
         val state = snapshot()
         val reading = state.byReading[entry.readingId] ?: throw LibraryConflict(Issue.OUTDATED)

@@ -51,6 +51,12 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
 
     fun now() = app.sample()
 
+    fun checkpointTimer() {
+        val timer = state.value?.timer?.takeIf { it.running } ?: return
+        val sample = now()
+        save(exclusive = false) { checkpointTimer(timer.id, sample) }
+    }
+
     fun observe() {
         observer?.cancel()
         error = null

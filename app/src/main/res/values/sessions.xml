@@ -9,7 +9,7 @@
     <string name="timer_paused">Sessão pausada</string>
     <string name="timer_running">Sessão em andamento</string>
     <string name="timer_help">Você pode sair desta tela. A sessão continua até você pausar ou encerrar.</string>
-    <string name="timer_reboot">O aparelho reiniciou ou o relógio mudou. Mantivemos o tempo já confirmado. Revise a duração antes de salvar.</string>
+    <string name="timer_reboot">O aparelho reiniciou ou o relógio mudou. Recuperamos o tempo até o último registro. Confira a duração antes de salvar.</string>
     <string name="timer_review">Revisar duração</string>
     <string name="timer_over">A sessão passou de 24 horas. Confira a duração antes de salvar.</string>
     <string name="timer_pending">Há uma sessão aberta. Volte ao cronômetro para finalizar.</string>

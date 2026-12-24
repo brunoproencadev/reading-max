@@ -62,6 +62,33 @@ class LibraryRepositoryTest {
         assertNull(repository.snapshot().timer)
     }
 
+    @Test fun runningTimerKeepsItsLastCheckpointAndRejectsLateWrites() = runBlocking {
+        repository.saveBook(book, reading)
+        repository.startTimer(reading.id, clock)
+        val id = repository.snapshot().timer!!.id
+        val tick = clock.copy(uptime = 61_000L)
+        repository.changeTimer(id) { it.copy(note = "Lembrar") }
+        repository.checkpointTimer(id, tick)
+        database.close()
+        open()
+        val current = repository.snapshot().timer!!
+        assertEquals("Lembrar", current.note)
+        assertTrue(current.running)
+        val next = tick.copy(uptime = 91_000L)
+        assertEquals(90_000L, current.resumed(next).elapsed(next))
+        val reboot = clock.copy(boot = 3)
+        repository.checkpointTimer(id, reboot)
+        assertTrue(repository.snapshot().timer!!.needsReview(reboot))
+        assertEquals(60_000L, current.elapsed(reboot))
+        repository.changeTimer(id) { it.paused(reboot) }
+        repository.checkpointTimer(id, next)
+        assertFalse(repository.snapshot().timer!!.running)
+        repository.discardTimer(id)
+        repository.startTimer(reading.id, reboot)
+        repository.checkpointTimer(id, reboot.copy(uptime = 20_000L))
+        assertEquals(0L, repository.snapshot().timer!!.accumulatedMs)
+    }
+
     @Test fun protectsEditionsAndRecalculatesProgressAfterCorrections() = runBlocking {
         repository.saveBook(book, reading)
         val duplicate = book.copy(id = newId())

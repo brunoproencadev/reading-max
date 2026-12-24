@@ -36,6 +36,11 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { LibraryViewModel(application as ReadingApplication) } }
     }
 
+    override fun onStop() {
+        model.checkpointTimer()
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         widgetTarget = intent.getStringExtra(WIDGET_TARGET)
@@ -64,6 +69,7 @@ class MainActivity : ComponentActivity() {
                     while (true) {
                         value = LocalDateTime.now()
                         delay(60_000L - value.second * 1000L)
+                        model.checkpointTimer()
                     }
                 }
             }
