@@ -34,7 +34,8 @@ fun BookEditor(
     save: (Book, Reading) -> Unit,
 ) {
     val original = remember { editing?.book ?: draft ?: Book(title = "") }
-    val reading = remember { editing?.reading ?: Reading(bookId = original.id, status = ReadingStatus.READING) }
+    val reading = remember { editing?.reading ?: Reading(bookId = original.id,
+        status = if (original.owned) ReadingStatus.READING else ReadingStatus.WISHLIST) }
     var title by rememberSaveable { mutableStateOf(original.title) }
     var author by rememberSaveable { mutableStateOf(original.author) }
     var format by rememberSaveable { mutableStateOf(original.format) }

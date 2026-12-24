@@ -121,6 +121,7 @@ class ReadingMaxTest {
     @Test fun newBookRatingAndRereadKeepThePriorAttempt() {
         seedBooks(0)
         click("Adicionar livro")
+        click("Cadastrar manualmente")
         await("Título")
         enter("Título", "Um caminho")
         enter("Autor ou autora", "Ana Lopes")

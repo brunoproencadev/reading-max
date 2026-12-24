@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
 import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.Volume
+import coil.compose.AsyncImage
 
 // Every generated jacket uses a 400 × 600 canvas so it prints the same on the shelf and in exports.
 private data class Cloth(val base: Int, val ink: Int, val accent: Int)
@@ -139,6 +141,10 @@ fun BookCover(book: Book, modifier: Modifier = Modifier) {
                 restore()
             }
         }
+        if (book.coverUrl.isNotBlank()) AsyncImage(
+            model = book.coverUrl, contentDescription = null,
+            contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 

@@ -1,5 +1,7 @@
 package br.com.readingmax.ui
 
+import android.net.Uri
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +27,7 @@ import java.time.LocalDateTime
 private enum class Tab(val route: String, val icon: Int, val label: Int) {
     TODAY("today", R.drawable.ic_today, R.string.today),
     SHELF("shelf", R.drawable.ic_shelf, R.string.shelf),
+    EXPLORE("explore", R.drawable.ic_discover, R.string.explore),
     PROFILE("profile", R.drawable.ic_profile, R.string.profile),
 }
 
@@ -37,7 +40,12 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
     fun open(path: String) = nav.navigate(path) { launchSingleTop = true }
-    val add: () -> Unit = { open("add") }
+    fun catalog(title: String) = open("catalog?query=" + Uri.encode(title))
+    val add: () -> Unit = { catalog("") }
+    fun choose(book: Book?) {
+        model.draft = book?.copy(id = newId(), addedAt = System.currentTimeMillis())
+        open("add")
+    }
     val detail: (String) -> Unit = { open("book/$it") }
     val manual: (String) -> Unit = { open("log/$it") }
     val editSession: (String) -> Unit = { open("session/$it") }
@@ -68,6 +76,12 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
             composable("shelf") {
                 ShelfScreen(library, add, detail)
             }
+            composable("explore") {
+                ExploreScreen(library, ::catalog, detail, ::choose)
+            }
+            composable("catalog?query={query}") { route ->
+                CatalogScreen(library, model.catalog, route.arguments?.getString("query").orEmpty(), back, detail, ::choose)
+            }
             composable("profile") {
                 ProfileScreen(library, today, { open("plan") }, { open("editPlan") }, { open("settings") }, editSession)
             }
@@ -77,9 +91,12 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 }
             }
             composable("add") {
-                BookEditor(library, null, back) { book, reading ->
+                BookEditor(library, null, back, draft = model.draft) { book, reading ->
                     model.save(after = {
-                        nav.navigate("book/${book.id}") { popUpTo("add") { inclusive = true } }
+                        val fromCatalog = nav.previousBackStackEntry?.destination?.route == "catalog?query={query}"
+                        nav.navigate("book/${book.id}") {
+                            popUpTo(if (fromCatalog) "catalog?query={query}" else "add") { inclusive = true }
+                        }
                     }) { saveBook(book, reading) }
                 }
             }

@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.readingmax.data.Issue
+import br.com.readingmax.data.Catalog
+import br.com.readingmax.domain.Book
 import br.com.readingmax.data.LibraryConflict
 import br.com.readingmax.data.LibraryRepository
 import br.com.readingmax.domain.Library
@@ -17,6 +19,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
+    val catalog by lazy { Catalog() }
+    var draft: Book? = null
     private val state = MutableStateFlow<Library?>(null)
     val library = state.asStateFlow()
     private var observer: Job? = null
