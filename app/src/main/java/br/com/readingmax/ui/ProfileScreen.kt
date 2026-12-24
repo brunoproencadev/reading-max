@@ -101,7 +101,7 @@ private fun Metric(label: Int, value: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(prefs: Preferences, back: () -> Unit, privateWidgets: Boolean,
-    widgetPrivacy: (Boolean) -> Unit, update: (Preferences.() -> Preferences) -> Unit) {
+    widgetPrivacy: (Boolean) -> Unit, backup: @Composable () -> Unit, update: (Preferences.() -> Preferences) -> Unit) {
     Page {
         PageHeader(stringResource(R.string.settings), back)
         Section(stringResource(R.string.app_theme))
@@ -126,5 +126,6 @@ fun SettingsScreen(prefs: Preferences, back: () -> Unit, privateWidgets: Boolean
         Hint(stringResource(R.string.widget_help))
         SwitchRow(stringResource(R.string.widget_private), privateWidgets, widgetPrivacy)
         Hint(stringResource(R.string.private_profile))
+        backup()
     }
 }

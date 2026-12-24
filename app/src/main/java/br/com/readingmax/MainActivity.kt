@@ -23,6 +23,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.com.readingmax.domain.Appearance
 import br.com.readingmax.ui.PlanEditor
+import br.com.readingmax.ui.BackupControls
 import br.com.readingmax.ui.ReadingTheme
 import br.com.readingmax.ui.ReaderNavigation
 import br.com.readingmax.widget.WIDGET_TARGET
@@ -76,7 +77,8 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
                             when {
                                 current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                                current.plan == null -> PlanEditor(null, time.toLocalDate(), ::finish) {
+                                current.plan == null -> PlanEditor(null, time.toLocalDate(), ::finish,
+                                    restore = { BackupControls(current, model) }) {
                                     model.save { setPlan(it) }
                                 }
                                 else -> ReaderNavigation(current, model, time, widgetTarget) { widgetTarget = null }

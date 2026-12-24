@@ -27,6 +27,7 @@ fun PlanEditor(
     existing: Plan?,
     today: LocalDate,
     back: () -> Unit,
+    restore: @Composable () -> Unit = {},
     save: (Plan) -> Unit,
 ) {
     val initial = remember { existing ?: Plan(since = today.toEpochDay()) }
@@ -195,6 +196,7 @@ fun PlanEditor(
                     ))
                 }
             }
+            if (step == 0 && existing == null) restore()
         }
     }
 }

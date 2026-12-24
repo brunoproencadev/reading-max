@@ -1,10 +1,14 @@
 package br.com.readingmax.domain
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Required
+
 enum class EntryKind { NOTE, EXCERPT, SUMMARY, CARD }
 enum class Recall { FORGOT, HARD, EASY }
 
+@Serializable
 data class Entry(
-    val id: String = newId(),
+    @Required val id: String = newId(),
     val readingId: String,
     val kind: EntryKind,
     val body: String,
@@ -20,8 +24,9 @@ data class Entry(
     }
 }
 
+@Serializable
 data class ReviewAttempt(
-    val id: String = newId(),
+    @Required val id: String = newId(),
     val cardId: String,
     val day: Long,
     val result: Recall,

@@ -81,6 +81,7 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
                     Issue.OUTDATED -> R.string.outdated
                     Issue.FORMAT_LOCKED -> R.string.locked_format
                     Issue.EXTENT_TOO_SHORT -> R.string.length_too_short
+                    Issue.IMPORT_CONFLICT -> R.string.archive_conflict
                     null -> R.string.save_error
                 }
                 return@launch

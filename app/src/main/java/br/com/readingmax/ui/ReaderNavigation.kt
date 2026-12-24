@@ -97,7 +97,8 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 ProfileScreen(library, today, { open("plan") }, { open("editPlan") }, { open("settings") }, editSession)
             }
             composable("settings") {
-                SettingsScreen(library.preferences, back, model.privateWidgets, model::setWidgetPrivacy) { change ->
+                SettingsScreen(library.preferences, back, model.privateWidgets, model::setWidgetPrivacy,
+                    backup = { BackupControls(library, model) }) { change ->
                     model.save(exclusive = false) { updatePreferences(change) }
                 }
             }

@@ -5,7 +5,7 @@ import br.com.readingmax.domain.*
 import java.time.LocalDate
 import kotlinx.coroutines.flow.map
 
-enum class Issue { DUPLICATE, ACTIVE_TIMER, OUTDATED, FORMAT_LOCKED, EXTENT_TOO_SHORT }
+enum class Issue { DUPLICATE, ACTIVE_TIMER, OUTDATED, FORMAT_LOCKED, EXTENT_TOO_SHORT, IMPORT_CONFLICT }
 class LibraryConflict(val issue: Issue) : IllegalStateException(issue.name)
 
 class LibraryRepository(private val db: ReadingDatabase) {
@@ -172,5 +172,44 @@ class LibraryRepository(private val db: ReadingDatabase) {
         val day = LocalDate.now().toEpochDay()
         if (card !in state.dueCards(day)) throw LibraryConflict(Issue.OUTDATED)
         dao.addAttempt(AttemptRow(card.answer(state.lastAnswers[card.id], result, day)))
+    }
+
+    suspend fun restore(backup: Backup, emptyShelf: Boolean) = db.withTransaction {
+        val state = snapshot()
+        if (state.timer != null) throw LibraryConflict(Issue.ACTIVE_TIMER)
+        if (emptyShelf != state.books.isEmpty()) throw LibraryConflict(Issue.OUTDATED)
+        backup.validate(LocalDate.now())
+        fun conflict(): Nothing = throw LibraryConflict(Issue.IMPORT_CONFLICT)
+        suspend fun <T : Any> merge(old: List<T>, imported: List<T>, id: (T) -> String, insert: suspend (T) -> Unit) {
+            val current = old.associateBy(id)
+            // DAO queries sort equal dates by descending rowid. Restore the oldest records first.
+            for (item in imported.asReversed()) {
+                val same = current[id(item)]
+                if (same == null) insert(item)
+                else if (same != item) conflict()
+            }
+        }
+        if (emptyShelf) {
+            merge(state.plans, backup.plans, Plan::id) { dao.addPlan(PlanRow(it)) }
+            dao.savePreferences(PreferenceRow(backup.preferences))
+        }
+        val isbn = state.books.map { it.isbn }.filter(String::isNotEmpty).toSet()
+        merge(state.books, backup.books, Book::id) {
+            if (it.isbn in isbn) conflict()
+            dao.saveBook(BookRow(it))
+        }
+        merge(state.readings, backup.readings, Reading::id) { dao.saveReading(ReadingRow(it)) }
+        merge(state.sessions, backup.sessions, Session::id) { dao.saveSession(SessionRow(it)) }
+        merge(state.entries, backup.entries, Entry::id) { dao.saveEntry(EntryRow(it)) }
+        val answered = state.attempts.map { it.cardId to it.day }.toSet()
+        merge(state.attempts, backup.attempts, ReviewAttempt::id) {
+            if (it.cardId to it.day in answered) conflict()
+            dao.addAttempt(AttemptRow(it))
+        }
+        try {
+            snapshot().backup().validate(LocalDate.now())
+        } catch (_: IllegalArgumentException) {
+            conflict()
+        }
     }
 }

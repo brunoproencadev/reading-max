@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.serialization)
 }
 
 android {
@@ -42,6 +43,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.mlkit.barcode)
     implementation(libs.mlkit.text)
+    implementation(libs.serialization.json)
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)

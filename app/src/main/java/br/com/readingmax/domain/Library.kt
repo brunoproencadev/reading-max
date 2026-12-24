@@ -3,6 +3,8 @@ package br.com.readingmax.domain
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Required
 
 enum class Format { PRINT, DIGITAL, AUDIO }
 enum class ReadingStatus { WISHLIST, READING, PAUSED, FINISHED, DROPPED }
@@ -11,8 +13,9 @@ enum class Appearance { SYSTEM, LIGHT, DARK }
 
 fun newId(): String = UUID.randomUUID().toString()
 
+@Serializable
 data class Plan(
-    val id: String = newId(),
+    @Required val id: String = newId(),
     val since: Long = LocalDate.now().toEpochDay(),
     val minutes: List<Int> = listOf(30, 30, 30, 30, 30, 0, 0),
     val shift: Shift = Shift.EVENING,
@@ -40,6 +43,7 @@ data class Plan(
     }
 }
 
+@Serializable
 data class Preferences(
     val appearance: Appearance = Appearance.SYSTEM,
     val showWeek: Boolean = true,
@@ -48,8 +52,9 @@ data class Preferences(
     val bookFirst: Boolean = false,
 )
 
+@Serializable
 data class Book(
-    val id: String = newId(),
+    @Required val id: String = newId(),
     val title: String,
     val author: String = "",
     val format: Format = Format.PRINT,
@@ -75,8 +80,9 @@ data class Book(
     }
 }
 
+@Serializable
 data class Reading(
-    val id: String = newId(),
+    @Required val id: String = newId(),
     val bookId: String,
     val status: ReadingStatus,
     val initial: Int = 0,
@@ -86,8 +92,9 @@ data class Reading(
     val review: String = "",
 )
 
+@Serializable
 data class Session(
-    val id: String = newId(),
+    @Required val id: String = newId(),
     val readingId: String,
     val day: Long,
     val createdAt: Long = System.currentTimeMillis(),

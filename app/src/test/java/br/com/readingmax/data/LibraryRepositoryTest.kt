@@ -137,4 +137,28 @@ class LibraryRepositoryTest {
         val after = repository.snapshot()
         assertTrue(after.entries.isEmpty() && after.attempts.isEmpty())
     }
+
+    @Test fun backupRoundTripIsIdempotentAndRejectsCorruptionOrPartialConflicts() = runBlocking {
+        val card = Entry(readingId = reading.id, kind = EntryKind.CARD, body = "A ideia", question = "Qual?", day = day)
+        val data = Backup(1, listOf(Plan(name = "Bruno", previousBooks = 6)), Preferences(appearance = Appearance.DARK),
+            listOf(book), listOf(reading), listOf(session), listOf(card), listOf(card.answer(null, Recall.EASY, day)))
+        val decoded = Backup.read(data.encode().inputStream(), LocalDate.now())
+        repository.restore(decoded, emptyShelf = true)
+        assertEquals(data, repository.snapshot().backup())
+        repository.restore(decoded, emptyShelf = false)
+        assertEquals(1, repository.snapshot().sessions.size)
+        val additional = Book(title = "Não deve ser salvo")
+        val conflict = data.copy(books = listOf(book, additional),
+            readings = listOf(reading, Reading(bookId = additional.id, status = ReadingStatus.WISHLIST)),
+            sessions = listOf(session.copy(note = "Divergência")))
+        val failure = runCatching { repository.restore(conflict, emptyShelf = false) }
+        assertEquals(Issue.IMPORT_CONFLICT, (failure.exceptionOrNull() as LibraryConflict).issue)
+        assertEquals(data, repository.snapshot().backup())
+        for (invalid in listOf(data.copy(version = 999), data.copy(sessions = listOf(session.copy(seconds = 0))),
+            data.copy(books = listOf(book.copy(coverUrl = "https://example.invalid/image"))),
+            data.copy(readings = emptyList()), data.copy(books = listOf(book, book)))) {
+            assertTrue(runCatching { Backup.read(invalid.encode().inputStream(), LocalDate.now()) }.isFailure)
+        }
+        assertTrue(runCatching { Backup.read("{}".byteInputStream(), LocalDate.now()) }.isFailure)
+    }
 }

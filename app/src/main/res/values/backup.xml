@@ -1,0 +1,20 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
+    <string name="archive_section">Cópia de segurança</string>
+    <string name="archive_export">Exportar acervo</string>
+    <string name="archive_import">Importar acervo</string>
+    <string name="archive_info">O arquivo JSON inclui o plano, livros, avaliações, sessões salvas, anotações e cartões. Não inclui as imagens das capas nem o cronômetro aberto.</string>
+    <string name="archive_private">O arquivo contém seus textos em formato legível. Guarde-o em um local privado.</string>
+    <string name="archive_bad">Arquivo inválido, incompatível ou maior que 8 MB. Nenhum dado foi importado.</string>
+    <string name="archive_write_error">Não foi possível salvar a cópia. Verifique o destino e o tamanho do arquivo.</string>
+    <string name="archive_saved">Cópia salva.</string>
+    <string name="archive_restore">Importar esta cópia?</string>
+    <string name="archive_preview">Esta cópia contém %1$d livros, %2$d sessões e %3$d itens do caderno.</string>
+    <string name="archive_merge">Registros idênticos serão ignorados. Se houver versões incompatíveis, a importação será cancelada. Seu plano e suas preferências atuais serão mantidos.</string>
+    <string name="archive_empty">Como a estante está vazia, o plano e as preferências da cópia também serão aplicados.</string>
+    <string name="archive_done">Acervo importado.</string>
+    <string name="archive_conflict">Há edições duplicadas ou registros com versões diferentes. A importação foi cancelada sem alterar o acervo.</string>
+    <string name="archive_busy">Finalize o cronômetro antes de importar outra biblioteca.</string>
+    <string name="archive_invalid">Escolha uma cópia válida do Reading Max.</string>
+    <string name="archive_loading">Verificando a cópia…</string>
+    <string name="archive_action">Importar</string>
+</resources>
