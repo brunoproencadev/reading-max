@@ -41,6 +41,15 @@
     <string name="recent_order">Atividade recente</string>
     <string name="title_order">Título · A–Z</string>
     <string name="author_order">Autor · A–Z</string>
+    <string name="manual_order">Minha ordem</string>
+    <string name="shelf_theme">Ambiente</string>
+    <string name="walnut">Papel e nogueira</string>
+    <string name="oak">Carvalho claro</string>
+    <string name="night_library">Biblioteca noturna</string>
+    <string name="arrange_shelf">Organizar livros</string>
+    <string name="move_up">Mover %1$s para cima</string>
+    <string name="move_down">Mover %1$s para baixo</string>
+    <string name="move_hint">Use as setas para mudar a ordem dos livros. As alterações são salvas na hora.</string>
     <string name="search_library">Buscar na estante</string>
     <string name="filters">Filtros</string>
     <string name="only_owned">Só os que tenho</string>

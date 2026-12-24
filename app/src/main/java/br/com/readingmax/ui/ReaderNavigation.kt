@@ -88,7 +88,11 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 PlanEditor(plan, today, back) { updated -> model.save(back) { setPlan(updated) } }
             }
             composable("shelf") {
-                ShelfScreen(library, add, detail)
+                ShelfScreen(library, add, detail) { change ->
+                    model.save(exclusive = false) {
+                        updatePreferences { copy(shelf = (shelf ?: ShelfSettings()).change()) }
+                    }
+                }
             }
             composable("explore") {
                 ExploreScreen(library, ::catalog, detail, ::choose)

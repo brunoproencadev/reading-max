@@ -154,6 +154,8 @@ class ReadingMaxTest {
         await("9 na estante")
         capture("estante")
         click("Lombadas")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.view == ShelfView.SPINES } }
+        compose.waitForIdle()
         capture("lombadas")
         click("Lista")
         icon("Buscar na estante")
@@ -162,6 +164,34 @@ class ReadingMaxTest {
         compose.onNodeWithText("Tempo de maré").performClick()
         await("Seu progresso")
         capture("livro")
+    }
+
+    @Test fun customShelfDesignAndOrderStayAfterRecreation() {
+        seedBooks(9)
+        tab("Estante")
+        icon("Filtros")
+        click("Carvalho claro")
+        tab("Fechar")
+        await("9 na estante")
+        capture("carvalho")
+        icon("Filtros")
+        click("Biblioteca noturna")
+        click("Minha ordem")
+        tab("Fechar")
+        click("Organizar livros")
+        await("O vale dos girassóis")
+        val first = runBlocking { repository.snapshot().orderedShelf.first().book }
+        icon("Mover ${first.title} para baixo")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.positions.isNotEmpty() } }
+        click("Lombadas")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.view == ShelfView.SPINES } }
+        compose.activityRule.scenario.recreate()
+        await("Organizar livros")
+        val state = runBlocking { repository.snapshot() }
+        assertEquals(first, state.orderedShelf[1].book)
+        assertEquals(ShelfTheme.NIGHT, state.shelf.theme)
+        assertEquals(ShelfView.SPINES, state.shelf.view)
+        capture("noturna")
     }
 
     @Test fun profileCanSwitchToDarkThemeAndReorderHome() {
