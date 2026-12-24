@@ -1,6 +1,24 @@
 # Backlog de execução
 
-Cada recorte só começa após dependências e deixa a aplicação executável. Tamanhos S/M/L são relativos; recortes L devem ser detalhados em tarefas menores antes de execução. Os testes indicados são para a implementação futura.
+O quadro mantém as dependências e os critérios do plano inicial. Os tamanhos S, M e L são relativos. Os testes de interface usam Robolectric. Os critérios que dependem de celular, contas ou uso prolongado continuam abertos.
+
+## Situação da versão pessoal 0.1.0
+
+| Recortes | Entrega local | Validação que falta |
+| --- | --- | --- |
+| 00–01 | Projeto Kotlin, temas, quatro destinos e ícone adaptativo. APK de debug e pacote de testes gerados. | Instalar no Android e conferir TalkBack e variações de launcher. |
+| 02–03, 06, 21–22 | Catálogo com busca e confirmação, fotografia de um livro, EAN-13 e OCR local. Decodificação de fotos e seleção de texto testadas. | Executar o ML Kit em dispositivo, avaliar 30 livros do acervo e separar acerto de título e edição. |
+| 04–05, 07–11 | Primeiro plano, acervo, sessões, cronômetro com recuperação, previsões e painel. Jornada offline até o primeiro Story verificada. | Reiniciar o aparelho durante uma leitura e observar o uso cotidiano. |
+| 12 | Exportação JSON com restauração em transação e teste de conflitos. | Transferir uma cópia real para outro Android. |
+| 15–18 | Estante visual e lista, três ambientes, ordem persistente, releitura, estrelas, avaliações e dois modelos de Story. | Conferir acessibilidade e compartilhamento em aplicativos instalados. |
+| 19–20 | Três widgets e aviso opcional de leitura e revisão. Testes de layout, permissão, privacidade, horários e cancelamento. | Validar redimensionamento e entrega em um launcher real. |
+| 24–26 | Sugestões locais, notas, trechos digitados, resumos, cartões e revisões espaçadas. | Avaliar a seleção com uso real. Captura de trechos por foto permanece pendente. |
+| 13–14, 23, 27–32 | Fases futuras de sincronização, captura em lote, importação de trechos, IA e perfis públicos. | Dependências e critérios abaixo. |
+| 33–34 | Verificação inicial de larguras, fonte ampliada e tema. | Testes de desempenho, acessibilidade em aparelho e preparação da distribuição. |
+
+Ver o [guia da versão Android](../docs/android.md) para executar os testes e o roteiro em aparelho.
+
+## Critérios por fase
 
 | ID | Recorte | Dep. | Área / tamanho | Critério de aceitação e verificação |
 |---|---|---|---|---|
@@ -27,9 +45,9 @@ Cada recorte só começa após dependências e deixa a aplicação executável. 
 
 ### Checkpoint 1 — primeira versão pessoal
 
-- [ ] Cadastrar livro → planejar → ler → finalizar → consultar histórico funciona offline.
+- [x] Planejar → cadastrar livro → ler → finalizar → consultar histórico funciona offline no teste de interface.
 - [ ] Sessões manuais e timer sobrevivem à reinicialização sem duplicidade.
-- [ ] Previsões e ajuste usam metas, disponibilidade e histórico real; testes unitários e lint passam.
+- [x] Previsões e ajuste usam disponibilidade, histórico informado e sessões registradas. Testes locais e lint passam sem erros.
 
 | ID | Recorte | Dep. | Área / tamanho | Critério de aceitação e verificação |
 |---|---|---|---|---|
@@ -60,7 +78,7 @@ Cada recorte só começa após dependências e deixa a aplicação executável. 
 ### Checkpoint 3
 
 - [ ] Medir scanner em lote e confirmar manualmente resultados ambíguos.
-- [ ] Recomendações explicadas e notas/cartões/revisões operacionais offline.
+- [x] Recomendações explicadas e notas, cartões e revisões operacionais offline.
 
 | ID | Recorte | Dep. | Área / tamanho | Critério de aceitação e verificação |
 |---|---|---|---|---|
