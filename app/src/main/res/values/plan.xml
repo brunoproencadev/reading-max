@@ -10,10 +10,7 @@
     <string name="rest_day">Dia livre</string>
     <string name="left_today">Faltam %1$s</string>
     <string name="plan_shift">Turno escolhido · %1$s</string>
-    <string name="day_and_goal">%1$s, %2$s</string>
-    <string name="this_week">Esta semana</string>
     <string name="next_week">Próximos sete dias</string>
-    <string name="week_read">%1$s de leitura nesta semana</string>
     <string name="daily_target">Meta de %1$s</string>
     <string name="week_day_info">%1$s, %2$s de leitura, %3$s</string>
     <string name="choose_book">Dar prioridade a um livro</string>
@@ -22,7 +19,6 @@
     <string name="catch_msg">Ficaram %1$s de leitura em aberto nos últimos sete dias. Quer dividir esse tempo entre os próximos dias de leitura?</string>
     <string name="catch_preview">Com o ajuste, o total dos próximos sete dias passa de %1$s para %2$s. A rotina normal volta depois disso.</string>
     <string name="catch_apply">Redistribuir tempo</string>
-    <string name="catch_keep">Manter meu plano</string>
     <string name="forecast">Próximos 12 meses</string>
     <string name="forecast_value">De %1$d a %2$d livros</string>
     <string name="forecast_base">Estimativa central de %1$d. O cálculo usa seu tempo disponível e a duração das leituras concluídas.</string>
@@ -30,15 +26,10 @@
     <string name="forecast_history">Histórico de referência · %1$d nos 12 meses anteriores</string>
     <string name="forecast_unknown">Registre o tamanho do livro e uma sessão com tempo e avanço para ver a estimativa.</string>
     <string name="forecast_rules">Seu histórico tem peso de até 40% no início. Ao longo de 90 dias, a previsão passa a depender da sua rotina e do ritmo observado.</string>
-    <string name="no_planned_time">Sem tempo reservado</string>
-    <string name="forecast_why">Como calculamos</string>
-    <string name="your_plan">Sua rotina</string>
-    <string name="today_date">%1$s · %2$s</string>
     <string name="current_read">Em leitura</string>
     <string name="book_empty">Qual será sua próxima leitura?</string>
     <string name="book_empty_hint">Escolha um livro para acompanhar o tempo e guardar as ideias que você quer lembrar.</string>
     <string name="last_idea">Última anotação</string>
     <string name="book_end">Término estimado em %1$s</string>
     <string name="goal_units">Hoje, avance até %1$s</string>
-    <string name="book_hint">Toque na capa para ver o histórico e as anotações.</string>
 </resources>

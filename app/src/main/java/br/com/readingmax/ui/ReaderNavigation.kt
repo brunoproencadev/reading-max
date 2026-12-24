@@ -1,6 +1,9 @@
 package br.com.readingmax.ui
 
 import android.net.Uri
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -196,7 +199,11 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                             }
                         },
                         icon = { Icon(painterResource(tab.icon), null) },
-                        label = { Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium) },
+                        label = {
+                            BasicText(stringResource(tab.label), maxLines = 1,
+                                style = MaterialTheme.typography.labelMedium.copy(color = LocalContentColor.current),
+                                autoSize = TextAutoSize.StepBased(11.sp, 14.sp, .5.sp))
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,

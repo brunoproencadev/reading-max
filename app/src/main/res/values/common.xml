@@ -4,7 +4,6 @@
     <string name="explore">Explorar</string>
     <string name="profile">Perfil</string>
     <string name="back">Voltar</string>
-    <string name="edit">Editar</string>
     <string name="delete">Excluir</string>
     <string name="save">Salvar</string>
     <string name="cancel">Cancelar</string>
@@ -43,7 +42,6 @@
     <string name="save_error">Não foi possível salvar. Verifique os dados e tente novamente.</string>
     <string name="load_error">Não foi possível abrir sua biblioteca. Tente novamente.</string>
     <string name="error_title">Confira os dados</string>
-    <string name="session_active">Sessão em andamento</string>
     <string name="continue_timer">Ver cronômetro</string>
     <string name="edit_plan">Editar plano</string>
     <string name="plan">Meu plano</string>
@@ -51,7 +49,5 @@
     <string name="manual_log">Registrar sessão</string>
     <string name="add_book">Adicionar livro</string>
     <string name="view_book">Ver livro</string>
-    <string name="my_library">Minha estante</string>
     <string name="done">Concluir</string>
-    <string name="no_author">Sem autor informado</string>
 </resources>

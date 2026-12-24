@@ -23,8 +23,6 @@
     <string name="theme_dark">Escuro</string>
     <string name="empty_stats">Registre uma sessão para ver seu tempo e seus avanços aqui.</string>
     <string name="settings">Preferências</string>
-    <string name="period_breakdown">Tempo por formato</string>
-    <string name="stat_empty">Nenhuma sessão neste período.</string>
     <string name="private_profile">Seus dados ficam neste dispositivo.</string>
     <string name="stats_help">Os avanços somam apenas deslocamentos positivos. Releituras contam como novas leituras.</string>
     <string name="last_logs">Sessões do período</string>

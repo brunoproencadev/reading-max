@@ -13,6 +13,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import br.com.readingmax.ui.writePng
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -79,6 +81,8 @@ class ReadingMaxTest {
         val file = File("build/preview/$name.png")
         file.parentFile!!.mkdirs()
         file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val small = Bitmap.createScaledBitmap(bitmap, 412, 412 * bitmap.height / bitmap.width, true)
+        small.writePng(File("build/preview/$name-small.png").outputStream())
     }
 
     private fun onboard() {
@@ -270,5 +274,52 @@ class ReadingMaxTest {
         await("Histórico de revisões")
         val state = runBlocking { repository.snapshot() }
         assertEquals(Recall.EASY, state.attempts.single().result)
+    }
+
+    @Test
+    @Config(sdk = [26], qualifiers = "pt-rBR-w360dp-h740dp-xhdpi")
+    fun oldestSupportedAndroidCanOpenShelfAndRenderLauncher() {
+        seedBooks(6)
+        tab("Estante")
+        await("6 na estante")
+        capture("android-8")
+        val icon = compose.activity.getDrawable(R.mipmap.ic_launcher)!!
+        val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, 512, 512)
+        icon.draw(Canvas(bitmap))
+        bitmap.writePng(File("build/preview/icone.png").outputStream())
+        org.junit.Assert.assertNotEquals(bitmap.getPixel(256, 75), bitmap.getPixel(180, 220))
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "pt-rBR-w360dp-h740dp-xhdpi")
+    fun largeFontKeepsActionsAvailableOnASmallPhone() {
+        seedBooks()
+        RuntimeEnvironment.setFontScale(2f)
+        compose.activityRule.scenario.recreate()
+        await("Leitura de hoje")
+        capture("fonte-grande")
+        click("Registrar sessão")
+        await("Página final")
+        enter("Página final", "12")
+        enter("Minutos", "15")
+        click("Salvar sessão")
+        await("Lendo · Pág. 12 de 196")
+        tab("Perfil")
+        await("Minhas leituras")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "pt-rBR-w600dp-h960dp-xhdpi")
+    fun tabletShowsBothShelfAndSearch() {
+        seedBooks(9)
+        tab("Estante")
+        await("9 na estante")
+        capture("tablet")
+        click("Lombadas")
+        icon("Buscar na estante")
+        enter("Título, autor ou ISBN", "tempo")
+        compose.onNodeWithContentDescription("Tempo de maré", substring = true).performClick()
+        await("Seu progresso")
     }
 }

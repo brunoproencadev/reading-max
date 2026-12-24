@@ -6,7 +6,6 @@
     <string name="length_audio">Duração em minutos</string>
     <string name="status">Status da leitura</string>
     <string name="owned">Tenho este livro</string>
-    <string name="initial">Posição inicial</string>
     <string name="initial_page">Página inicial</string>
     <string name="initial_percent">Percentual inicial</string>
     <string name="initial_minute">Minuto inicial</string>
@@ -25,7 +24,6 @@
     <string name="format_lock">O formato fica fixo para preservar as unidades do histórico.</string>
     <string name="maybe_duplicate">Há outro livro com esse título na estante. Confira a edição antes de salvar.</string>
     <string name="delete_book">O livro, as leituras, as anotações e as avaliações serão excluídos deste dispositivo.</string>
-    <string name="book_deleted">Este livro não está mais na estante.</string>
     <string name="book_edit">Editar livro</string>
     <string name="new_reading">Ler de novo</string>
     <string name="start_over">Iniciar uma releitura?</string>
@@ -41,8 +39,8 @@
     <string name="sort_by">Ordenar por</string>
     <string name="added_order">Adicionados recentemente</string>
     <string name="recent_order">Atividade recente</string>
-    <string name="title_order">Título de A a Z</string>
-    <string name="author_order">Autor de A a Z</string>
+    <string name="title_order">Título · A–Z</string>
+    <string name="author_order">Autor · A–Z</string>
     <string name="search_library">Buscar na estante</string>
     <string name="filters">Filtros</string>
     <string name="only_owned">Só os que tenho</string>
@@ -55,20 +53,15 @@
     <string name="all_sessions">Sessões</string>
     <string name="open_detail">Abrir detalhes</string>
     <string name="note_empty">Registre sua primeira sessão para guardar observações sobre este livro.</string>
-    <string name="start_book">Começar a ler</string>
-    <string name="resume_book">Retomar leitura</string>
     <string name="finish_book">Concluir leitura</string>
     <string name="finish_confirm">Marcar esta leitura como concluída?</string>
     <string name="finish_explain">Você poderá avaliar o livro e consultá-lo no histórico.</string>
-    <string name="no_isbn">Você pode incluir o ISBN depois.</string>
     <string name="rating">Minha avaliação</string>
     <string name="review">O que ficou desta leitura?</string>
     <string name="stars">%1$d de 5 estrelas</string>
     <string name="rating_save">Salvar avaliação</string>
-    <string name="rating_clear">Limpar nota</string>
     <string name="rated">Nota %1$d de 5</string>
     <string name="completed_date">Concluído em %1$s</string>
     <string name="previous_reads">Leituras anteriores</string>
     <string name="edition_source">Fonte · %1$s</string>
-    <string name="back_to_list">Voltar à estante</string>
 </resources>

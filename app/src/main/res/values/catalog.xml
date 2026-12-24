@@ -1,5 +1,4 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
-    <string name="catalog_title">Encontrar um livro</string>
     <string name="catalog_label">Título, autor ou ISBN</string>
     <string name="catalog_pick">Confira a edição</string>
     <string name="catalog_note">A busca envia o texto informado à Open Library. Para ISBN sem resultado, consultamos também a BrasilAPI.</string>
@@ -11,35 +10,19 @@
     <string name="catalog_loading">Buscando edições…</string>
     <string name="catalog_add">Usar esta edição</string>
     <string name="catalog_isbn">Mesmo ISBN</string>
-    <string name="catalog_possible">Edição sugerida</string>
     <string name="catalog_library">Já na estante</string>
     <string name="catalog_hint">Uma obra pode ter várias edições. Confira a capa, o ISBN e a editora antes de salvar.</string>
     <string name="catalog_choose">Buscar em catálogos</string>
-    <string name="catalog_credits">Dados de catálogo e capas da Open Library. Você pode corrigir os dados antes de salvar.</string>
     <string name="catalog_options">Outras edições</string>
     <string name="catalog_back">Voltar aos resultados</string>
-    <string name="catalog_by_isbn">Buscar por ISBN</string>
-    <string name="catalog_prefill">Revisar cadastro</string>
-    <string name="catalog_network">Buscar na internet</string>
-    <string name="catalog_cached">Consulta salva neste dispositivo</string>
     <string name="catalog_genre">Pelo seu interesse em %1$s</string>
     <string name="catalog_selections">Para sua próxima leitura</string>
-    <string name="catalog_recommend">Sugestões para você</string>
     <string name="catalog_wish">Na sua lista de desejos</string>
     <string name="catalog_local">Seleção do Reading Max</string>
     <string name="catalog_first">Adicione um gênero ao seu plano para personalizar estas sugestões.</string>
     <string name="catalog_why">Seu plano e sua estante orientam a ordem desta lista.</string>
-    <string name="catalog_got">Já está na sua estante</string>
-    <string name="catalog_title_only">O título pode corresponder a várias edições.</string>
-    <string name="catalog_genre_reason">Um dos seus gêneros favoritos</string>
     <string name="catalog_reason_time">Leitura curta para o tempo que você reservou</string>
-    <string name="catalog_reason_owned">Na sua lista e disponível para ler</string>
     <string name="catalog_reason_author">Você gostou de outro livro deste autor</string>
-    <string name="catalog_hide">Ocultar sugestão</string>
     <string name="catalog_show">Mostrar sugestões ocultas</string>
-    <string name="catalog_result">Resultados da busca</string>
-    <string name="catalog_discover">Encontrar livros</string>
-    <string name="catalog_reading">Entre os seus livros</string>
-    <string name="catalog_based_on">Seleção por gênero</string>
     <string name="catalog_dismiss">Agora não</string>
 </resources>

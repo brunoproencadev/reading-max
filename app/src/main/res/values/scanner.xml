@@ -12,5 +12,4 @@
     <string name="scan_help">Escolha um trecho para preencher a busca. Você poderá corrigir o texto antes de enviá-lo.</string>
     <string name="scan_code">ISBN %1$s</string>
     <string name="scan_manual">Digitar os dados</string>
-    <string name="scan_preview">Foto selecionada</string>
 </resources>

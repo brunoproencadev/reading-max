@@ -14,7 +14,5 @@
     <string name="archive_done">Acervo importado.</string>
     <string name="archive_conflict">Há edições duplicadas ou registros com versões diferentes. A importação foi cancelada sem alterar o acervo.</string>
     <string name="archive_busy">Finalize o cronômetro antes de importar outra biblioteca.</string>
-    <string name="archive_invalid">Escolha uma cópia válida do Reading Max.</string>
-    <string name="archive_loading">Verificando a cópia…</string>
     <string name="archive_action">Importar</string>
 </resources>

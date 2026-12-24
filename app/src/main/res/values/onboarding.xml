@@ -24,7 +24,6 @@
     <string name="forecast_help">Depois de uma sessão com progresso e duração, o app poderá estimar quantos livros cabem na sua rotina.</string>
     <string name="use_plan">Usar este plano</string>
     <string name="no_days">Sua rotina está em pausa. Você pode registrar sessões mesmo assim.</string>
-    <string name="change_days">Escolher dias</string>
     <string name="goals_prompt">Por exemplo, criar o hábito de ler antes de dormir.</string>
     <string-array name="starter_genres">
         <item>Romance</item>

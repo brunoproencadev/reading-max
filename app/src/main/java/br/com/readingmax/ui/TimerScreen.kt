@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
 import br.com.readingmax.domain.*
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -92,7 +95,8 @@ fun TimerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(if (!review && timer.running) R.string.timer_running else R.string.timer_paused),
                     color = Sage, textAlign = TextAlign.Center)
-                Text(display, style = MaterialTheme.typography.displayLarge, textAlign = TextAlign.Center)
+                BasicText(display, style = MaterialTheme.typography.displayLarge.copy(color = Paper),
+                    autoSize = TextAutoSize.StepBased(18.sp, 52.sp, 1.sp), maxLines = 1)
             }
         }
         when {

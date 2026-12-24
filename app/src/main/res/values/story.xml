@@ -19,8 +19,6 @@
     <string name="story_share_error">Não encontrei um aplicativo para compartilhar. Salve a imagem no aparelho.</string>
     <string name="story_empty">Escolha a capa ou o título para identificar a leitura.</string>
     <string name="story_size">1080 × 1920 px · PNG</string>
-    <string name="story_generating">Preparando sua imagem…</string>
     <string name="story_resave">Salve a avaliação para criar um Story com a nova nota.</string>
     <string name="story_export">Escolher aplicativo</string>
-    <string name="story_template">Estilo da imagem</string>
 </resources>

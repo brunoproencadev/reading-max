@@ -104,8 +104,11 @@ private fun DailyGoal(library: Library, today: LocalDate, openPlan: () -> Unit) 
                 Text(stringResource(plan.shift.label), style = MaterialTheme.typography.bodyMedium, color = Sage)
             }
             Text(
-                if (goal > 0) stringResource(R.string.goal_progress, duration(seconds), duration(goal))
-                else duration(seconds),
+                when {
+                    goal == 0L -> duration(seconds)
+                    seconds in 1..59 -> stringResource(R.string.goal_progress, duration(seconds), duration(goal))
+                    else -> stringResource(R.string.widget_progress, seconds / 60L, goal / 60L)
+                },
                 style = MaterialTheme.typography.headlineLarge,
             )
             if (goal > 0) LinearProgressIndicator(

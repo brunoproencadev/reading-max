@@ -10,14 +10,9 @@
     <string name="question">Pergunta</string>
     <string name="answer">Resposta</string>
     <string name="memory_add">Criar cartão</string>
-    <string name="memory_help">Guarde uma ideia ou crie uma pergunta para rever mais tarde.</string>
     <string name="notebook_empty">Guarde uma nota, trecho ou resumo. Use cartões para praticar a lembrança sem ver a resposta.</string>
-    <string name="position_optional">Posição no livro</string>
     <string name="notebook_remove">Excluir anotação?</string>
     <string name="notebook_remove_body">O texto e o histórico de revisões deste item também serão apagados.</string>
-    <string name="card_remove">Excluir cartão?</string>
-    <string name="card_front">Pergunta do cartão</string>
-    <string name="card_back">Resposta do cartão</string>
     <string name="candidate_fiction">Uma ideia para começar · o que mudou para o personagem até aqui?</string>
     <string name="candidate_general">Uma ideia para começar · como você explicaria este conceito com suas palavras?</string>
     <string name="review_pending">Revisões de hoje</string>
@@ -33,16 +28,8 @@
     <string name="review_easy">Lembrei</string>
     <string name="review_grade">Como foi lembrar?</string>
     <string name="review_history">Histórico de revisões</string>
-    <string name="review_last">Última revisão · %1$s</string>
-    <string name="review_count">Revisões feitas · %1$d</string>
     <string name="after_rating">%1$s · %2$s</string>
     <string name="answer_delays">Se esquecer, a pergunta volta amanhã. Ao lembrar, os intervalos vão aumentando até 30 dias.</string>
-    <string name="my_activity">Minhas anotações</string>
-    <string name="review_current">Revisar cartões</string>
-    <string name="entry_kind">Tipo de anotação</string>
-    <string name="entry_text">O que anotar?</string>
-    <string name="entry_position">Onde você parou?</string>
     <string name="turn_card">Transformar em pergunta</string>
     <string name="card_today">Revisar hoje</string>
-    <string name="recover_note">Retomar anotação</string>
 </resources>
