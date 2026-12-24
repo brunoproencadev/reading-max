@@ -2,6 +2,7 @@ package br.com.readingmax.data
 
 import androidx.room.*
 import br.com.readingmax.domain.*
+import kotlinx.serialization.json.Json
 
 @Entity(tableName = "plans", primaryKeys = ["id"])
 data class PlanRow(@Embedded val plan: Plan)
@@ -54,13 +55,15 @@ class PlanConverters {
     @TypeConverter fun parseMinutes(value: String) = value.split(",").map(String::toInt)
     @TypeConverter fun formats(value: List<Format>) = value.joinToString(",")
     @TypeConverter fun parseFormats(value: String) = value.split(",").map(Format::valueOf)
+    @TypeConverter fun shelf(value: ShelfSettings): String = Json.encodeToString(value)
+    @TypeConverter fun parseShelf(value: String): ShelfSettings = Json.decodeFromString(value)
 }
 
 @Database(
     entities = [BookRow::class, ReadingRow::class, SessionRow::class, TimerRow::class,
         PlanRow::class, PreferenceRow::class, EntryRow::class, AttemptRow::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
     exportSchema = true,
 )
 @TypeConverters(PlanConverters::class)

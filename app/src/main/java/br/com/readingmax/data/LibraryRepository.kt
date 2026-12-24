@@ -38,7 +38,11 @@ class LibraryRepository(private val db: ReadingDatabase) {
 
     suspend fun updatePreferences(change: Preferences.() -> Preferences) = db.withTransaction {
         val current = dao.preferences()?.preferences ?: Preferences()
-        dao.savePreferences(PreferenceRow(current.change()))
+        val updated = current.change()
+        if (updated.shelf?.positions != current.shelf?.positions) {
+            updated.shelf?.validate(dao.books().mapTo(mutableSetOf()) { it.book.id })
+        }
+        dao.savePreferences(PreferenceRow(updated))
     }
 
     suspend fun saveBook(book: Book, reading: Reading) = db.withTransaction {
@@ -76,7 +80,12 @@ class LibraryRepository(private val db: ReadingDatabase) {
     )
 
     suspend fun removeBook(bookId: String) = db.withTransaction {
-        if (snapshot().active?.book?.id == bookId) throw LibraryConflict(Issue.ACTIVE_TIMER)
+        val state = snapshot()
+        if (state.active?.book?.id == bookId) throw LibraryConflict(Issue.ACTIVE_TIMER)
+        if (bookId in state.shelf.positions) {
+            val settings = state.shelf.copy(positions = state.shelf.positions - bookId)
+            dao.savePreferences(PreferenceRow(state.preferences.copy(shelf = settings)))
+        }
         dao.removeBook(bookId)
     }
 

@@ -119,7 +119,7 @@ internal suspend fun Context.widgetViews(
                 else -> getString(R.string.widget_books_count, library.books.size)
             })
             covers.forEachIndexed { index, id ->
-                val entry = library.volumes.getOrNull(index)?.book
+                val entry = library.orderedShelf.getOrNull(index)?.book
                 val visible = !privateBooks && entry != null
                 setViewVisibility(id, if (visible) View.VISIBLE else View.INVISIBLE)
                 if (entry != null && visible) {

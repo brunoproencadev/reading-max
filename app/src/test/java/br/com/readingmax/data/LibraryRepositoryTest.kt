@@ -121,9 +121,12 @@ class LibraryRepositoryTest {
                 arrayOf(reading.id, book.id))
             db.execSQL("INSERT INTO sessions VALUES (?, ?, ?, 0, 0, 10, 600, 'Ideia', 0)",
                 arrayOf<Any>(session.id, reading.id, day))
+            db.execSQL("INSERT INTO preferences VALUES (1, 'DARK', 1, 1, 0, 0)")
             db.version = 1
         }
         val current = repository.snapshot()
+        assertEquals(Preferences(appearance = Appearance.DARK, showNotes = false), current.preferences)
+        assertEquals(ShelfSettings(), current.shelf)
         assertEquals(10, current.next!!.position)
         assertEquals("Ideia", current.sessions.single().note)
         val card = Entry(readingId = reading.id, kind = EntryKind.CARD, question = "Por quê?", body = "Porque sim.", day = day)
@@ -136,6 +139,34 @@ class LibraryRepositoryTest {
         repository.removeBook(book.id)
         val after = repository.snapshot()
         assertTrue(after.entries.isEmpty() && after.attempts.isEmpty())
+    }
+
+    @Test fun shelfOrderSurvivesReopenDeletionAndBackupWithoutChangingReadingPriority() = runBlocking {
+        repository.setPlan(Plan())
+        val books = listOf("Água", "Vento", "Casa").mapIndexed { index, title ->
+            Book(title = title, addedAt = index.toLong())
+        }
+        for (item in books) repository.saveBook(item, Reading(bookId = item.id, status = ReadingStatus.READING))
+        val original = repository.snapshot()
+        val shelf = ShelfSettings(ShelfView.SPINES, ShelfOrder.MANUAL, ShelfTheme.NIGHT)
+            .swap(original.volumes, books.first().id, books.last().id)
+        repository.updatePreferences { copy(shelf = shelf) }
+        database.close()
+        open()
+        val saved = repository.snapshot()
+        assertEquals(books.reversed(), saved.orderedShelf.map { it.book })
+        assertEquals(original.next, saved.next)
+        assertEquals(listOf("Água", "Casa", "Vento"), shelf.copy(order = ShelfOrder.TITLE)
+            .arrange(saved.volumes).map { it.book.title })
+        assertEquals(shelf, Backup.read(saved.backup().encode().inputStream(), LocalDate.now()).preferences.shelf)
+        val badShelf = shelf.copy(positions = listOf(books.first().id, books.first().id))
+        assertTrue(runCatching { repository.updatePreferences { copy(shelf = badShelf) } }.isFailure)
+        assertTrue(runCatching { saved.backup().copy(preferences = Preferences(shelf = badShelf))
+            .validate(LocalDate.now()) }.isFailure)
+        repository.removeBook(books[1].id)
+        val after = repository.snapshot()
+        assertEquals(listOf(books[2].id, books[0].id), after.shelf.positions)
+        after.backup().validate(LocalDate.now())
     }
 
     @Test fun backupRoundTripIsIdempotentAndRejectsCorruptionOrPartialConflicts() = runBlocking {

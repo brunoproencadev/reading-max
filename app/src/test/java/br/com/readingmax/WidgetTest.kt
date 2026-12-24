@@ -32,8 +32,8 @@ class WidgetTest {
     private val library = Library(listOf(Plan(since = day.toEpochDay())), Preferences(), books, attempts,
         listOf(Session(readingId = attempts.first().id, day = day.toEpochDay(), start = 40, end = 72, seconds = 900)), null)
 
-    private fun render(layout: Int, hidden: Boolean = false): View {
-        val views = runBlocking { app.widgetViews(layout, library, day, hidden) }
+    private fun render(layout: Int, hidden: Boolean = false, data: Library = library): View {
+        val views = runBlocking { app.widgetViews(layout, data, day, hidden) }
         return views.apply(app, FrameLayout(app))
     }
 
@@ -57,6 +57,9 @@ class WidgetTest {
         assertEquals(books.first().title, current.findViewById<TextView>(R.id.widget_label).text)
         assertEquals("Pág. 72 de 180", current.findViewById<TextView>(R.id.widget_minutes).text)
         assertEquals(books.first().title, shelf.findViewById<View>(R.id.cover_1).contentDescription)
+        val ordered = ShelfSettings(order = ShelfOrder.MANUAL, positions = listOf(books.last().id))
+        val custom = render(R.layout.widget_shelf, data = library.copy(preferences = Preferences(shelf = ordered)))
+        assertEquals(books.last().title, custom.findViewById<View>(R.id.cover_1).contentDescription)
         assertEquals(View.GONE, render(R.layout.widget_book, true).findViewById<View>(R.id.widget_cover).visibility)
         assertEquals(View.INVISIBLE, render(R.layout.widget_shelf, true).findViewById<View>(R.id.cover_1).visibility)
         goal.preview("meta", 296, 256)

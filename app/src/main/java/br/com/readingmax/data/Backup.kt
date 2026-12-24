@@ -45,6 +45,7 @@ data class Backup(
             require(it.genre.length <= 500 && it.language.length <= 500 && it.publisher.length <= 500 && it.source.length <= 100)
         }
         val byBook = books.associateBy { it.id }
+        preferences.shelf?.validate(byBook.keys)
         val byReading = readings.associateBy { it.id }
         require(byBook.keys == readings.map { it.bookId }.toSet())
         readings.forEach {

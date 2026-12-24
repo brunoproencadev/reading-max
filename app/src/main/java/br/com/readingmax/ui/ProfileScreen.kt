@@ -121,7 +121,7 @@ fun SettingsScreen(prefs: Preferences, back: () -> Unit, privateWidgets: Boolean
             SwitchRow(stringResource(R.string.notes_option), prefs.showNotes) { update { copy(showNotes = it) } }
             SwitchRow(stringResource(R.string.book_first_option), prefs.bookFirst) { update { copy(bookFirst = it) } }
         }
-        Secondary(R.string.restore_panel) { update { Preferences(appearance = appearance) } }
+        Secondary(R.string.restore_panel) { update { Preferences(appearance = appearance, shelf = shelf) } }
         Section(stringResource(R.string.widget_section))
         Hint(stringResource(R.string.widget_help))
         SwitchRow(stringResource(R.string.widget_private), privateWidgets, widgetPrivacy)

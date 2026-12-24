@@ -50,6 +50,7 @@ data class Preferences(
     val showForecast: Boolean = true,
     val showNotes: Boolean = true,
     val bookFirst: Boolean = false,
+    val shelf: ShelfSettings? = null,
 )
 
 @Serializable
@@ -169,6 +170,8 @@ data class Library(
     val volumes = readings.distinctBy { it.bookId }.map { reading ->
         Volume(byBook.getValue(reading.bookId), reading, sessionsByReading[reading.id].orEmpty())
     }.sortedByDescending { it.lastActivity }
+    val shelf = preferences.shelf ?: ShelfSettings()
+    val orderedShelf by lazy { shelf.arrange(volumes) }
     val current = volumes.filter { it.reading.status == ReadingStatus.READING }
     val plan = plans.firstOrNull()?.let { saved ->
         if (saved.preferredBook == null || current.any { it.book.id == saved.preferredBook }) saved
