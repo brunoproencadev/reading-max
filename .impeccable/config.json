@@ -1,0 +1,71 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/index.html"
+        ],
+        "createdAt": "2026-12-24T00:14:08.544Z",
+        "reason": "Design: paper cream is the deliberate library palette documented in the brand guidelines."
+      },
+      {
+        "rule": "italic-serif-display",
+        "value": "*",
+        "files": [
+          "design/index.html"
+        ],
+        "createdAt": "2026-12-24T00:14:08.678Z",
+        "reason": "Design: editorial typography is part of the approved contemporary-library direction; italic marks the second phrase of the brand promise."
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          "design/index.html"
+        ],
+        "createdAt": "2026-12-24T00:14:08.812Z",
+        "reason": "Design gallery: remaining findings are printed titles and author names inside labeled illustrations of covers and spines; functional interface text was corrected."
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "design/index.html"
+        ],
+        "createdAt": "2026-12-24T00:14:08.946Z",
+        "reason": "Design gallery: remaining tiny text is printed lettering on illustrated book spines, with accessible names."
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/index.html"
+        ],
+        "createdAt": "2026-12-24T00:14:09.083Z",
+        "reason": "Design gallery: remaining nested containers are phone frames, sample components, and widget examples, intentionally demonstrating composition."
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "design/index.html"
+        ],
+        "createdAt": "2026-12-24T00:14:09.222Z",
+        "reason": "Design gallery: repeated lines draw the veins in the fictional book cover illustration; they are not background patterns."
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "design/index.html"
+        ],
+        "createdAt": "2026-12-24T00:14:54.170Z",
+        "reason": "Design gallery: rendered DOM at desktop confirms tighter leading is confined to single-line timer, glyphs, type specimens, widget metric and book illustrations; body copy has 1.5 leading."
+      }
+    ]
+  }
+}

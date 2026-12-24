@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Reading Max — Identidade e design system</title>
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#marca"><span class="mark" aria-hidden="true"><i></i><b></b></span><span>Reading Max</span></a>
+    <nav aria-label="Galeria"><a href="#telas">Telas</a><a href="#fundamentos">Fundamentos</a><a href="#componentes">Componentes</a><a href="#aplicacoes">Aplicações</a></nav>
+    <button class="theme-toggle" id="theme" aria-pressed="false">Tema escuro</button>
+  </header>
+  <main>
+    <section class="hero wrap" id="marca">
+      <div class="hero-copy">
+        <h1>Leia com intenção.<br><em>Guarde o que importa.</em></h1>
+        <p>Seu tempo, seus livros e suas descobertas em uma biblioteca que cresce com você.</p>
+        <a class="anchor-button" href="#telas">Explorar a experiência <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="brand-board">
+        <div class="board-label">Biblioteca contemporânea</div>
+        <div class="icon-sample" aria-label="Ícone Reading Max"><span class="mark big" aria-hidden="true"><i></i><b></b></span></div>
+        <div class="board-wordmark"><span class="mark" aria-hidden="true"><i></i><b></b></span>Reading Max</div>
+        <div class="board-bottom"><span>Calma · Curiosidade · Constância</span></div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="telas">
+      <div class="section-heading"><div><p class="eyebrow">EXPERIÊNCIA ANDROID</p><h2>Uma leitura por vez.</h2></div><p>Conceitos de telas com livros e dados fictícios.</p></div>
+      <div class="phone-grid">
+        <article class="screen-sample">
+          <div class="phone" aria-label="Conceito de tela Hoje">
+            <div class="status"><span>9:41</span><span>▰ ▰ ▮</span></div>
+            <div class="phone-content">
+              <div class="mobile-brand"><span class="mark" aria-hidden="true"><i></i><b></b></span> Reading Max <span class="avatar">B</span></div>
+              <p class="date">QUARTA, 23 DE DEZEMBRO</p><h3>Bom dia, Bruno.</h3>
+              <p class="muted intro">Hoje é um bom dia para ler.</p>
+              <div class="daily"><div class="daily-top"><span>Meta de hoje</span><span>60%</span></div><div><strong>18</strong><span> / 30 min</span></div><div class="bar"><i style="width:60%"></i></div><div class="week" aria-label="Progresso semanal: segunda, terça e quarta"><span>Seg<i class="done">✓</i></span><span>Ter<i class="done">✓</i></span><span>Qua<i class="current">18</i></span><span>Qui<i></i></span><span>Sex<i></i></span><span>Sáb<i></i></span><span>Dom<i></i></span></div></div>
+              <div class="mobile-section"><h4>Continue lendo</h4><span class="linktext">Plano →</span></div>
+              <div class="reading-preview"><div class="cover forest" role="img" aria-label="Capa: Entre as folhas HELENA VALE"><span>Entre</span><strong>as folhas</strong><small>HELENA VALE</small><div class="cover-art"></div></div><div class="reading-info"><strong>Entre as folhas</strong><span class="muted">Helena Vale</span><div class="bar"><i style="width:42%"></i></div><small>126 de 300 páginas · 42%</small></div></div>
+              <div class="sample-button">Iniciar leitura <span>▶</span></div>
+              <div class="simple-row"><span><b>3 revisões</b><small>Relembre seus aprendizados</small></span><span>→</span></div>
+            </div>
+            <div class="mobile-nav"><span class="active"><i>⌂</i>Hoje</span><span><i>▥</i>Estante</span><span><i>◇</i>Explorar</span><span><i>◉</i>Perfil</span></div>
+            <div class="gesture"></div>
+          </div>
+          <div class="screen-caption"><h3>Hoje</h3><p>Planejamento e próxima ação em primeiro plano.</p></div>
+        </article>
+        <article class="screen-sample">
+          <div class="phone" aria-label="Conceito de estante virtual">
+            <div class="status"><span>9:41</span><span>▰ ▰ ▮</span></div>
+            <div class="phone-content shelf-content">
+              <div class="mobile-section"><h3>Minha estante</h3><span class="square-add" aria-hidden="true">＋</span></div>
+              <p class="muted">12 livros · 3 coleções</p>
+              <div class="search-sample">⌕ &nbsp; Buscar na estante <span>≡</span></div>
+              <div class="chip-row"><span class="chip selected">Todos</span><span class="chip">Lendo</span><span class="chip">Lidos</span><span class="chip">Desejados</span></div>
+              <div class="bookcase" id="bookcase" data-shelf="walnut">
+                <div class="shelf-label">EM LEITURA <span>3</span></div>
+                <div class="shelf-row"><div class="cover forest spine-wide" role="img" aria-label="Capa: Entre as folhas HELENA VALE"><span>Entre</span><strong>as folhas</strong><small>HELENA VALE</small><div class="cover-art"></div></div><div class="spine clay tall" role="img" aria-label="Lombada: O tempo que fica M. ANDRADE">O tempo que fica<small>M. ANDRADE</small></div><div class="spine cream med" role="img" aria-label="Lombada: Mapa do silêncio L. COSTA">Mapa do silêncio<small>L. COSTA</small></div></div>
+                <div class="shelf-label">CONCLUÍDOS <span>6</span></div>
+                <div class="shelf-row"><div class="spine navy tall" role="img" aria-label="Lombada: A margem do rio D. LIMA">A margem do rio<small>D. LIMA</small></div><div class="spine olive med" role="img" aria-label="Lombada: Dias comuns R. SOUZA">Dias comuns<small>R. SOUZA</small></div><div class="spine red tall" role="img" aria-label="Lombada: Cartas ao amanhã ANA LUZ">Cartas ao amanhã<small>ANA LUZ</small></div><div class="spine cream short" role="img" aria-label="Lombada: O essencial J. MAIA">O essencial<small>J. MAIA</small></div><div class="spine ochre med" role="img" aria-label="Lombada: Tudo que somos I. REIS">Tudo que somos<small>I. REIS</small></div><div class="spine charcoal tall" role="img" aria-label="Lombada: A arte da atenção M. ALVES">A arte da atenção<small>M. ALVES</small></div></div>
+                <div class="shelf-label">QUERO LER <span>3</span></div>
+                <div class="shelf-row"><div class="cover clay mini" role="img" aria-label="Capa: A casa de vidro RITA LUZ"><span>A casa</span><strong>de vidro</strong><small>RITA LUZ</small></div><div class="cover cream mini" role="img" aria-label="Capa: O mundo em notas JOÃO SILVA"><span>O mundo</span><strong>em notas</strong><small>JOÃO SILVA</small></div><div class="spine navy med" role="img" aria-label="Lombada: Noite de verão C. DIAS">Noite de verão<small>C. DIAS</small></div></div>
+              </div>
+              <div class="shelf-picker"><span>Material</span><button class="material selected" data-material="walnut" aria-label="Nogueira" aria-pressed="true"></button><button class="material oak" data-material="oak" aria-label="Carvalho" aria-pressed="false"></button><button class="material night" data-material="night" aria-label="Noturno" aria-pressed="false"></button></div>
+            </div>
+            <div class="mobile-nav"><span><i>⌂</i>Hoje</span><span class="active"><i>▥</i>Estante</span><span><i>◇</i>Explorar</span><span><i>◉</i>Perfil</span></div><div class="gesture"></div>
+          </div>
+          <div class="screen-caption"><h3>Estante</h3><p>Capas, lombadas, coleções e materiais personalizáveis.</p></div>
+        </article>
+        <article class="screen-sample">
+          <div class="phone" aria-label="Conceito de tela de planejamento">
+            <div class="status"><span>9:41</span><span>▰ ▰ ▮</span></div>
+            <div class="phone-content">
+              <div class="mobile-section"><span class="linktext">← Hoje</span><span class="linktext">Editar</span></div>
+              <h3>Seu plano</h3><p class="muted intro">Um ritmo que combina com você.</p>
+              <div class="forecast"><p>PREVISÃO NOS PRÓXIMOS 12 MESES</p><strong>9–13 <small>livros</small></strong><span>8 livros nos últimos 12 meses</span><div class="forecast-line"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+              <div class="mobile-section"><h4>Esta semana</h4><span class="linktext">30 min/dia</span></div>
+              <div class="schedule"><div><span>Qua <small>Hoje</small></span><span><b>30 min</b> <small>12 páginas</small></span></div><div><span>Qui</span><span><b>30 min</b><small>12 páginas</small></span></div><div><span>Sex</span><span><b>30 min</b><small>12 páginas</small></span></div><div><span>Sáb</span><span class="muted">Descanso</span></div></div>
+              <div class="notice"><b>Vamos ajustar o plano?</b><p>Reorganize as páginas que ficaram para trás.</p><span class="linktext">Ver sugestão →</span></div>
+              <div class="sample-button secondary">Editar disponibilidade</div>
+            </div>
+            <div class="mobile-nav"><span class="active"><i>⌂</i>Hoje</span><span><i>▥</i>Estante</span><span><i>◇</i>Explorar</span><span><i>◉</i>Perfil</span></div><div class="gesture"></div>
+          </div>
+          <div class="screen-caption"><h3>Planejamento</h3><p>Estimativa contextualizada, agenda e ajuste flexível.</p></div>
+        </article>
+        <article class="screen-sample">
+          <div class="phone session-phone" aria-label="Conceito de sessão de leitura">
+            <div class="status"><span>9:41</span><span>▰ ▰ ▮</span></div>
+            <div class="phone-content session-content">
+              <div class="mobile-section"><span class="linktext">← Hoje</span><span class="muted">Sessão ativa</span></div>
+              <div class="cover forest large" role="img" aria-label="Capa: Entre as folhas"><span>Entre</span><strong>as folhas</strong><div class="cover-art"></div><small>HELENA VALE</small></div>
+              <h3>Entre as folhas</h3><p class="muted">Helena Vale</p><span class="timer">18:24</span><p class="muted">Tempo de leitura</p>
+              <div class="session-progress"><div class="bar"><i style="width:42%"></i></div><small>Página inicial 126 de 300</small></div>
+              <div class="session-actions"><span class="circle-action" aria-hidden="true">Ⅱ</span><span class="circle-action finish" aria-hidden="true">■</span></div><div class="session-action-labels"><span>Pausar</span><span>Finalizar</span></div>
+              <div class="sample-button secondary">＋ Anotar aprendizado</div>
+            </div><div class="gesture"></div>
+          </div>
+          <div class="screen-caption"><h3>Sessão</h3><p>Foco no livro, timer e anotação sem distrações.</p></div>
+        </article>
+        <article class="screen-sample">
+          <div class="phone" aria-label="Conceito de revisão de conhecimentos">
+            <div class="status"><span>9:41</span><span>▰ ▰ ▮</span></div>
+            <div class="phone-content retention-content">
+              <div class="mobile-section"><span class="linktext">← Hoje</span><span class="muted">1 de 3</span></div>
+              <h3>Relembre.</h3><p class="muted intro">Pequenas revisões, grandes ideias.</p><div class="bar"><i style="width:33%"></i></div>
+              <div class="review-book"><div class="cover forest small" role="img" aria-label="Capa: Entre as folhas"><span>Entre</span><strong>as folhas</strong></div><div><b>Entre as folhas</b><small>Nota pessoal · p. 84</small></div></div>
+              <div class="memory-card"><p class="eyebrow">PERGUNTA</p><h3>Como a atenção muda a forma de perceber o cotidiano?</h3><p>Pense no que você anotou durante a leitura.</p><div class="sample-button">Revelar resposta</div></div>
+              <p class="muted review-hint">Depois de revelar, indique como foi lembrar.</p>
+              <div class="difficulty"><span>Esqueci</span><span>Difícil</span><span>Lembrei</span></div>
+              <div class="simple-row"><span><b>Minhas anotações</b><small>Volte ao conteúdo original</small></span><span>→</span></div>
+            </div><div class="mobile-nav"><span class="active"><i>⌂</i>Hoje</span><span><i>▥</i>Estante</span><span><i>◇</i>Explorar</span><span><i>◉</i>Perfil</span></div><div class="gesture"></div>
+          </div>
+          <div class="screen-caption"><h3>Retenção</h3><p>Recordação ativa com referência à leitura.</p></div>
+        </article>
+        <article class="screen-sample">
+          <div class="phone" aria-label="Conceito de resultados da câmera">
+            <div class="status"><span>9:41</span><span>▰ ▰ ▮</span></div>
+            <div class="phone-content">
+              <div class="mobile-section"><span class="linktext">← Estante</span><span class="muted">Lombada</span></div><h3>Identificar livro</h3><p class="muted intro">Confirme a edição da sua obra.</p>
+              <div class="scanner-scene"><div class="scanner-books"><div class="spine charcoal tall" role="img" aria-label="Lombada: Cadernos de viagem R. ABADE">Cadernos de viagem<small>R. ABADE</small></div><div class="spine clay tall scan-target" role="img" aria-label="Lombada: O tempo que fica M. ANDRADE">O tempo que fica<small>M. ANDRADE</small></div><div class="spine olive med" role="img" aria-label="Lombada: Dias comuns R. SOUZA">Dias comuns<small>R. SOUZA</small></div></div><div class="scan-brackets"></div></div>
+              <div class="notice"><b>Duas edições encontradas</b><p>O título e autor coincidem. Compare a capa e a editora ou informe o ISBN.</p></div>
+              <div class="candidate"><div class="cover clay small" role="img" aria-label="Capa: O tempo que fica"><strong>O tempo que fica</strong></div><div><b>O tempo que fica</b><small>M. Andrade · 2022 · capa comum</small><small>Editora Aurora · 256 págs.</small></div><span>○</span></div>
+              <div class="candidate"><div class="cover cream small" role="img" aria-label="Capa: O tempo que fica"><strong>O tempo que fica</strong></div><div><b>O tempo que fica</b><small>M. Andrade · 2025 · capa dura</small><small>Horizonte · 280 págs.</small></div><span>○</span></div>
+              <div class="sample-button secondary">Escanear ISBN</div><span class="manual-link">Cadastrar manualmente</span>
+            </div><div class="gesture"></div>
+          </div>
+          <div class="screen-caption"><h3>Reconhecimento</h3><p>Confirmação de edição por evidências visíveis.</p></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap section" id="fundamentos">
+      <div class="section-heading"><div><p class="eyebrow">SISTEMA VISUAL</p><h2>Cores e tipografia</h2></div><p>Papel, folha e madeira. Acentos orientam a ação.</p></div>
+      <div class="swatches">
+        <div><div class="swatch ink"></div><b>Verde tinta</b><small>#283B31</small></div><div><div class="swatch leaf"></div><b>Verde folha</b><small>#315D47</small></div><div><div class="swatch paper"></div><b>Papel</b><small>#F7F2E9</small></div><div><div class="swatch ivory"></div><b>Marfim</b><small>#FFFCF6</small></div><div><div class="swatch terra"></div><b>Terra</b><small>#A34B35</small></div><div><div class="swatch gold"></div><b>Dourado</b><small>#91631F</small></div><div><div class="swatch wood"></div><b>Madeira</b><small>#76523A</small></div>
+      </div>
+      <div class="type-grid"><article class="design-card"><span class="eyebrow">LORA · EDITORIAL</span><p class="type-display">Aa</p><h3>Uma história para guardar.</h3><p>Display 36/44 · Headline 28/36 · Title 20/28</p></article><article class="design-card body-type"><span class="eyebrow">SOURCE SANS 3 · INTERFACE</span><p class="type-display">Aa</p><h3>12 de 20 páginas</h3><p>Body 16/24 · Label 14/20 · Caption 12/16</p></article></div>
+      <div class="foundation-foot"><span>Grade de 4 dp · Margem 20/24 dp · Alvos de toque 48 dp</span><span>Formas 12/16/24 dp</span></div>
+    </section>
+
+    <section class="wrap section" id="componentes">
+      <div class="section-heading"><div><p class="eyebrow">COMPONENTES</p><h2>Consistência em cada ação.</h2></div><p>Padrões reutilizáveis para telas e estados do produto.</p></div>
+      <div class="component-grid">
+        <article class="design-card"><h3>Ações</h3><div class="sample-button">Iniciar leitura <span>▶</span></div><div class="sample-button secondary">Adicionar livro</div><div class="sample-button disabled">Sincronizando…</div><a class="linktext" href="#telas">Ver exemplo de tela →</a></article>
+        <article class="design-card"><h3>Entrada e filtros</h3><div class="field"><span>Título</span>Entre as folhas</div><div class="field error-field"><span>ISBN</span>9780000000000</div><small class="error-text">Confira o dígito verificador.</small><div class="chip-row"><span class="chip selected">✓ Lendo</span><span class="chip">Pausado</span><span class="chip">Lidos</span></div></article>
+        <article class="design-card"><h3>Progresso</h3><div class="metric">42<span>%</span></div><div class="bar"><i style="width:42%"></i></div><p>126 de 300 páginas</p><div class="stars" aria-label="4 de 5 estrelas">★ ★ ★ ★ ☆</div><small>4 de 5 estrelas</small></article>
+        <article class="design-card"><h3>Estados</h3><div class="notice success"><b>✓ Sessão registrada</b><p>Seu progresso foi atualizado.</p></div><div class="notice"><b>Sem conexão</b><p>Seus dados estão salvos neste aparelho.</p></div><div class="notice error"><b>Confira o ISBN</b><p>Você também pode preencher manualmente.</p></div></article>
+      </div>
+    </section>
+
+    <section class="wrap section" id="aplicacoes">
+      <div class="section-heading"><div><p class="eyebrow">FORA DO APP</p><h2>Leitura que acompanha você.</h2></div><p>Stories, widgets e marca em momentos reais do dia.</p></div>
+      <div class="applications">
+        <article class="application"><div class="story" aria-label="Modelo de Story de livro concluído"><div class="story-label">UMA LEITURA PARA GUARDAR</div><div class="cover forest story-cover" role="img" aria-label="Capa: Entre as folhas"><span>Entre</span><strong>as folhas</strong><div class="cover-art"></div><small>HELENA VALE</small></div><h3>Entre as folhas</h3><p>Helena Vale</p><div class="story-stars">★ ★ ★ ★ ☆</div><p class="story-quote">“Uma pausa para observar as pequenas coisas.”</p><div class="story-brand"><span class="mark" aria-hidden="true"><i></i><b></b></span>Reading Max</div></div><h3>Story · Editorial</h3><p>Imagem 1080 × 1920, campos selecionáveis, capa e avaliação.</p></article>
+        <article class="application widget-app"><div class="widget-canvas"><div class="widget compact"><div class="widget-brand"><span class="mark" aria-hidden="true"><i></i><b></b></span>Reading Max</div><strong>18<small> / 30 min</small></strong><div class="bar"><i style="width:60%"></i></div><span>Meta de hoje</span></div><div class="widget horizontal"><div class="cover forest small" role="img" aria-label="Capa: Entre as folhas"><span>Entre</span><strong>as folhas</strong></div><div><small>LENDO AGORA</small><b>Entre as folhas</b><div class="bar"><i style="width:42%"></i></div><span>42% · Continuar →</span></div></div><div class="widget bookshelf-widget"><div class="mobile-section"><b>Minha estante</b><span>12 livros</span></div><div class="mini-shelf"><div class="spine clay tall" role="img" aria-label="Lombada: O tempo que fica">O tempo que fica</div><div class="spine charcoal med" role="img" aria-label="Lombada: A arte da atenção">A arte da atenção</div><div class="spine cream short" role="img" aria-label="Lombada: O essencial">O essencial</div><div class="spine olive tall" role="img" aria-label="Lombada: Dias comuns">Dias comuns</div><div class="spine navy med" role="img" aria-label="Lombada: A margem do rio">A margem do rio</div><div class="spine ochre tall" role="img" aria-label="Lombada: Tudo que somos">Tudo que somos</div><div class="spine red med" role="img" aria-label="Lombada: Cartas ao amanhã">Cartas ao amanhã</div></div></div></div><h3>Widgets Android</h3><p>Progresso de hoje, livro atual e miniestante — 2×2, 4×2 e 4×4.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer"><a class="brand" href="#marca"><span class="mark" aria-hidden="true"><i></i><b></b></span>Reading Max</a><span>Direção visual · Conceito 0.1</span></footer>
+  <script>
+    const root = document.documentElement;
+    const toggle = document.getElementById('theme');
+    toggle.addEventListener('click', () => {
+      const dark = root.dataset.theme !== 'dark';
+      root.dataset.theme = dark ? 'dark' : 'light';
+      toggle.textContent = dark ? 'Tema claro' : 'Tema escuro';
+      toggle.setAttribute('aria-pressed', String(dark));
+    });
+    const bookcase = document.getElementById('bookcase');
+    const materials = document.querySelectorAll('[data-material]');
+    materials.forEach(material => material.addEventListener('click', () => {
+      bookcase.dataset.shelf = material.dataset.material;
+      materials.forEach(option => {
+        const selected = option === material;
+        option.classList.toggle('selected', selected);
+        option.setAttribute('aria-pressed', String(selected));
+      });
+    }));
+  </script>
+</body>
+</html>
