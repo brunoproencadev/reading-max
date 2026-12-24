@@ -1,0 +1,150 @@
+package br.com.readingmax.data
+
+import androidx.room.withTransaction
+import br.com.readingmax.domain.*
+import java.time.LocalDate
+import kotlinx.coroutines.flow.map
+
+enum class Issue { DUPLICATE, ACTIVE_TIMER, OUTDATED, FORMAT_LOCKED, EXTENT_TOO_SHORT }
+class LibraryConflict(val issue: Issue) : IllegalStateException(issue.name)
+
+class LibraryRepository(private val db: ReadingDatabase) {
+    private val dao = db.library()
+    val library = db.invalidationTracker
+        .createFlow("plans", "preferences", "books", "readings", "sessions", "timer")
+        .map { snapshot() }
+
+    suspend fun snapshot(): Library = db.withTransaction {
+        Library(
+            dao.plans().map { it.plan },
+            dao.preferences()?.preferences ?: Preferences(),
+            dao.books().map { it.book },
+            dao.readings().map { it.reading },
+            dao.sessions().map { it.session },
+            dao.timer()?.timer,
+        )
+    }
+
+    suspend fun setPlan(plan: Plan) = db.withTransaction {
+        plan.validate()
+        if (plan.preferredBook != null) {
+            val book = dao.readings().firstOrNull { it.reading.bookId == plan.preferredBook }
+            if (book?.reading?.status != ReadingStatus.READING) throw LibraryConflict(Issue.OUTDATED)
+        }
+        dao.addPlan(PlanRow(plan))
+    }
+
+    suspend fun setPreferences(preferences: Preferences) =
+        dao.savePreferences(PreferenceRow(preferences))
+
+    suspend fun saveBook(book: Book, reading: Reading) = db.withTransaction {
+        book.validate()
+        require(book.id == reading.bookId)
+        require(reading.initial in 0..(book.limit ?: 1_000_000))
+        val state = snapshot()
+        val previous = state.volumes.find { it.book.id == book.id }
+        if (book.isbn.isNotEmpty() && state.books.any { it.id != book.id && it.isbn == book.isbn }) {
+            throw LibraryConflict(Issue.DUPLICATE)
+        }
+        if (previous != null) {
+            if (previous.reading.id != reading.id) throw LibraryConflict(Issue.OUTDATED)
+            if (state.active?.book?.id == book.id) throw LibraryConflict(Issue.ACTIVE_TIMER)
+            val earlier = state.readings.filter { it.bookId == book.id }
+            if (previous.book.format != book.format && (previous.sessions.isNotEmpty() || earlier.size > 1)) {
+                throw LibraryConflict(Issue.FORMAT_LOCKED)
+            }
+            val limit = book.limit
+            if (limit != null && (earlier.any { it.id != reading.id && it.initial > limit } ||
+                state.sessions.any { state.bookFor(it).id == book.id && maxOf(it.start, it.end) > limit })
+            ) throw LibraryConflict(Issue.EXTENT_TOO_SHORT)
+        } else {
+            require(state.byReading[reading.id] == null)
+        }
+        dao.saveBook(BookRow(book))
+        dao.saveReading(ReadingRow(reading.withStatus(reading.status)))
+    }
+
+    private fun Reading.withStatus(status: ReadingStatus) = copy(
+        status = status,
+        finishedOn = if (status == ReadingStatus.FINISHED) finishedOn ?: LocalDate.now().toEpochDay() else null,
+    )
+
+    suspend fun removeBook(bookId: String) = db.withTransaction {
+        if (snapshot().active?.book?.id == bookId) throw LibraryConflict(Issue.ACTIVE_TIMER)
+        dao.removeBook(bookId)
+    }
+
+    suspend fun startAgain(readingId: String) = db.withTransaction {
+        val current = snapshot().volumes.firstOrNull { it.reading.id == readingId }
+        if (current?.reading?.status != ReadingStatus.FINISHED) throw LibraryConflict(Issue.OUTDATED)
+        dao.saveReading(ReadingRow(Reading(bookId = current.book.id, status = ReadingStatus.READING)))
+    }
+
+    suspend fun rate(readingId: String, rating: Int?, review: String) = db.withTransaction {
+        require(rating == null || rating in 1..5)
+        require(review.length <= 10000)
+        val reading = snapshot().byReading[readingId] ?: throw LibraryConflict(Issue.OUTDATED)
+        require(reading.status == ReadingStatus.FINISHED)
+        dao.saveReading(ReadingRow(reading.copy(rating = rating, review = review)))
+    }
+
+    suspend fun saveSession(session: Session, finish: Boolean, editing: Boolean = false) = db.withTransaction {
+        val state = snapshot()
+        val old = state.sessions.firstOrNull { it.id == session.id }
+        if (!editing && old == session) return@withTransaction
+        if (editing != (old != null) || old != null && old.readingId != session.readingId) {
+            throw LibraryConflict(Issue.OUTDATED)
+        }
+        val reading = state.byReading[session.readingId] ?: throw LibraryConflict(Issue.OUTDATED)
+        session.validate(state.byBook.getValue(reading.bookId).limit, LocalDate.now())
+        if (!editing && session.timed) {
+            val timer = state.timer
+            if (timer == null || timer.id != session.id || timer.readingId != session.readingId || timer.running) {
+                throw LibraryConflict(Issue.OUTDATED)
+            }
+            dao.clearTimer(timer.id)
+        } else if (state.timer?.readingId == reading.id) {
+            throw LibraryConflict(Issue.ACTIVE_TIMER)
+        }
+        if (!editing) {
+            if (reading.status == ReadingStatus.FINISHED) throw LibraryConflict(Issue.OUTDATED)
+            val updated = if (finish) {
+                val last = state.sessions.firstOrNull { it.readingId == reading.id }
+                reading.copy(status = ReadingStatus.FINISHED, finishedOn = maxOf(last?.day ?: session.day, session.day))
+            } else reading.withStatus(ReadingStatus.READING)
+            dao.saveReading(ReadingRow(updated))
+        } else if (reading.finishedOn != null && session.day > reading.finishedOn) {
+            dao.saveReading(ReadingRow(reading.copy(finishedOn = session.day)))
+        }
+        dao.saveSession(SessionRow(session))
+    }
+
+    suspend fun removeSession(session: Session) = db.withTransaction {
+        if (dao.timer()?.timer?.readingId == session.readingId) throw LibraryConflict(Issue.ACTIVE_TIMER)
+        dao.removeSession(session.id)
+    }
+
+    suspend fun startTimer(readingId: String, now: ClockSample) = db.withTransaction {
+        val state = snapshot()
+        if (state.timer != null) throw LibraryConflict(Issue.ACTIVE_TIMER)
+        val volume = state.volumes.firstOrNull { it.reading.id == readingId }
+            ?: throw LibraryConflict(Issue.OUTDATED)
+        if (volume.reading.status == ReadingStatus.FINISHED) throw LibraryConflict(Issue.OUTDATED)
+        val timer = Timer(
+            readingId = readingId, start = volume.position, resumedAt = now.uptime,
+            boot = now.boot, wallAtResume = now.wall,
+        )
+        dao.saveTimer(TimerRow(timer))
+        dao.saveReading(ReadingRow(volume.reading.withStatus(ReadingStatus.READING)))
+    }
+
+    suspend fun changeTimer(id: String, change: (Timer) -> Timer) = db.withTransaction {
+        val current = dao.timer()?.timer ?: throw LibraryConflict(Issue.OUTDATED)
+        if (current.id != id) throw LibraryConflict(Issue.OUTDATED)
+        val next = change(current)
+        require(next.id == id && next.readingId == current.readingId && next.note.length <= 10000)
+        if (next != current) dao.saveTimer(TimerRow(next))
+    }
+
+    suspend fun discardTimer(id: String) = dao.clearTimer(id)
+}
