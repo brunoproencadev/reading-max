@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.lifecycle.runtime)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.room.runtime)
+    implementation(libs.coil)
+    implementation(libs.okhttp)
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)

@@ -1,0 +1,142 @@
+package br.com.readingmax.data
+
+import br.com.readingmax.domain.Book
+import br.com.readingmax.domain.normalizeIsbn
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class CatalogHit(val book: Book, val work: String? = null)
+
+private fun JSONArray?.objects(): List<JSONObject> =
+    (0 until (this?.length() ?: 0)).mapNotNull { this?.optJSONObject(it) }
+
+private fun JSONArray?.strings(): List<String> =
+    (0 until (this?.length() ?: 0)).mapNotNull { (this?.opt(it) as? String)?.trim()?.takeIf(String::isNotBlank) }
+
+private fun JSONObject.text(key: String) = (opt(key) as? String).orEmpty().trim().take(500)
+private fun JSONObject.values(key: String) = optJSONArray(key).strings()
+private fun yearOf(raw: String) = Regex("\\b[12][0-9]{3}\\b").find(raw)?.value?.toIntOrNull()
+private fun Int.extent() = takeIf { it in 1..1_000_000 }
+private val workId = Regex("/works/OL[0-9]+W")
+private fun cover(id: Int): String =
+    if (id > 0) "https://covers.openlibrary.org/b/id/$id-M.jpg?default=false" else ""
+
+internal fun searchHits(json: JSONObject, requestedIsbn: String?): List<CatalogHit> =
+    json.optJSONArray("docs").objects().mapNotNull { work ->
+        val edition = work.optJSONObject("editions")?.optJSONArray("docs").objects().firstOrNull()
+        val title = edition?.text("title").orEmpty().ifBlank { work.text("title") }
+        if (title.isBlank()) return@mapNotNull null
+        val numbers = edition?.values("isbn").orEmpty().mapNotNull(::normalizeIsbn)
+        if (requestedIsbn != null && requestedIsbn !in numbers) return@mapNotNull null
+        val info = Book(
+            title = title,
+            author = work.values("author_name").joinToString(", ").take(500),
+            isbn = requestedIsbn ?: numbers.firstOrNull().orEmpty(),
+            publisher = edition?.values("publisher")?.firstOrNull().orEmpty().take(500),
+            year = yearOf(edition?.values("publish_date")?.firstOrNull().orEmpty()),
+            language = edition?.values("language")?.firstOrNull().orEmpty().take(50),
+            length = edition?.optInt("number_of_pages")?.extent(),
+            coverUrl = cover((edition ?: work).optInt("cover_i")),
+            source = "Open Library",
+        )
+        CatalogHit(info, work.text("key").takeIf(workId::matches))
+    }
+
+internal fun editions(json: JSONObject, author: String): List<CatalogHit> =
+    json.optJSONArray("entries").objects().mapNotNull { item ->
+        val title = item.text("title")
+        if (title.isBlank()) return@mapNotNull null
+        val isbn = (item.values("isbn_13") + item.values("isbn_10")).firstNotNullOfOrNull(::normalizeIsbn)
+        val language = item.optJSONArray("languages").objects().firstOrNull()?.text("key")?.substringAfterLast("/")
+        CatalogHit(Book(
+            title = title, author = author, isbn = isbn.orEmpty(), language = language.orEmpty(),
+            publisher = item.values("publishers").firstOrNull().orEmpty().take(500),
+            year = yearOf(item.text("publish_date")), length = item.optInt("number_of_pages").extent(),
+            coverUrl = cover(item.optJSONArray("covers")?.optInt(0) ?: 0),
+            source = "Open Library",
+        ))
+    }.sortedByDescending { it.book.language == "por" }
+
+internal fun brazilianHit(json: JSONObject, isbn: String): CatalogHit? {
+    if (normalizeIsbn(json.text("isbn")) != isbn || json.text("title").isBlank()) return null
+    return CatalogHit(Book(
+        title = json.text("title"), author = json.values("authors").joinToString(", ").take(500),
+        isbn = isbn, publisher = json.text("publisher"), length = json.optInt("page_count").extent(),
+        year = json.optInt("year").takeIf { it in 1..9999 },
+        source = "BrasilAPI",
+    ))
+}
+
+class Catalog {
+    private val http = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false).followRedirects(false).build()
+    private val lock = Mutex()
+    private var lastCall = 0L
+    private val recent = LinkedHashMap<String, Pair<Long, List<CatalogHit>>>()
+
+    suspend fun search(text: String): List<CatalogHit> {
+        val query = text.trim()
+        require(query.length in 1..200)
+        val isbn = normalizeIsbn(query)
+        val url = "https://openlibrary.org/search.json".toHttpUrl().newBuilder()
+            .addQueryParameter("q", if (isbn == null) query else "isbn:$isbn")
+            .addQueryParameter("lang", "pt").addQueryParameter("limit", "12")
+            .addQueryParameter("fields", "key,title,author_name,cover_i,editions,editions.key,editions.title," +
+                "editions.isbn,editions.cover_i,editions.publisher,editions.language,editions.number_of_pages,editions.publish_date")
+            .build()
+        return cached(url.toString()) {
+            val hits = try {
+                searchHits(fetch(url), isbn)
+            } catch (e: IOException) {
+                if (isbn == null) throw e
+                emptyList()
+            }
+            if (isbn == null || hits.isNotEmpty()) hits
+            else listOfNotNull(brazilianHit(fetch("https://brasilapi.com.br/api/isbn/v1/$isbn".toHttpUrl()), isbn))
+        }
+    }
+
+    suspend fun otherEditions(hit: CatalogHit): List<CatalogHit> {
+        val work = requireNotNull(hit.work)
+        require(workId.matches(work))
+        val url = "https://openlibrary.org$work/editions.json?limit=50".toHttpUrl()
+        return cached(url.toString()) { editions(fetch(url), hit.book.author) }
+    }
+
+    private suspend fun cached(key: String, load: suspend () -> List<CatalogHit>) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val previous = recent[key]
+            if (previous != null && System.currentTimeMillis() - previous.first in 0..600_000L) previous.second
+            else load().also { result ->
+                if (recent.size >= 20) recent.remove(recent.keys.first())
+                recent[key] = System.currentTimeMillis() to result
+            }
+        }
+    }
+
+    private suspend fun fetch(url: HttpUrl): JSONObject {
+        val elapsed = (System.nanoTime() - lastCall) / 1_000_000
+        if (lastCall != 0L && elapsed < 1050) delay(1050 - elapsed)
+        lastCall = System.nanoTime()
+        val request = Request.Builder().url(url).header("Accept", "application/json")
+            .header("User-Agent", "ReadingMax/0.1 (https://github.com/brunoproencadev/reading-max)").build()
+        http.newCall(request).execute().use { response ->
+            if (response.code == 404) return JSONObject()
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            val body = response.body ?: throw IOException("Missing catalog response")
+            if (body.source().request(2_000_001L)) throw IOException("Catalog response too large")
+            return JSONObject(body.string())
+        }
+    }
+}
