@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import br.com.readingmax.domain.*
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -21,6 +23,13 @@ class ReadingMaxTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val repository get() = (compose.activity.application as ReadingApplication).repository
 
+    @After fun closeDatabase() {
+        val app = compose.activity.application as ReadingApplication
+        compose.activityRule.scenario.close()
+        app.database.close()
+        app.deleteDatabase("reading-max.db")
+    }
+
     private fun await(text: String) {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
@@ -29,6 +38,31 @@ class ReadingMaxTest {
     private fun click(text: String) {
         await(text)
         compose.onNodeWithText(text).performScrollTo().performClick()
+    }
+
+    private fun tab(label: String) {
+        await(label)
+        compose.onNodeWithText(label).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun icon(label: String) {
+        compose.onNodeWithContentDescription(label).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun seedBooks(count: Int = 1) {
+        val titles = listOf("O vale dos girassóis", "As cartas de Clara", "Tempo de maré", "Casa do vento",
+            "O último trem", "Amanhã", "Caderno de estrelas", "Fronteiras", "O jardim de areia")
+        runBlocking {
+            repository.setPlan(Plan(name = "Bruno", genres = "Romance", previousBooks = 8))
+            titles.take(count).forEachIndexed { i, title ->
+                val book = Book(title = title, author = "Maria Campos", length = 196 + 35 * i)
+                repository.saveBook(book, Reading(bookId = book.id, status = ReadingStatus.READING))
+            }
+        }
+        await("Leitura de hoje")
+        assertEquals(count, runBlocking { repository.snapshot().books.size })
     }
 
     private fun enter(label: String, value: String) {
@@ -82,5 +116,60 @@ class ReadingMaxTest {
         click("Salvar")
         await("100 min por semana")
         assertEquals(null, runBlocking { repository.snapshot().plan!!.previousBooks })
+    }
+
+    @Test fun newBookRatingAndRereadKeepThePriorAttempt() {
+        seedBooks(0)
+        click("Adicionar livro")
+        await("Título")
+        enter("Título", "Um caminho")
+        enter("Autor ou autora", "Ana Lopes")
+        enter("Total de páginas", "300")
+        click("Salvar")
+        click("Concluir leitura")
+        tab("Concluir")
+        await("Minha avaliação")
+        icon("4 de 5 estrelas")
+        enter("O que ficou desta leitura?", "Um bom final.")
+        click("Salvar avaliação")
+        click("Ler de novo")
+        await("Iniciar uma releitura?")
+        compose.onAllNodesWithText("Ler de novo").onLast().performClick()
+        await("Leituras anteriores")
+        val library = runBlocking { repository.snapshot() }
+        assertEquals(2, library.readings.size)
+        assertEquals(4, library.readings.last().rating)
+        assertEquals("Um bom final.", library.readings.last().review)
+        assertEquals(0, library.current.single().position)
+    }
+
+    @Test fun switchShelfModeAndFindByAccentFreeTitle() {
+        seedBooks(9)
+        tab("Estante")
+        await("9 na estante")
+        capture("estante")
+        click("Lombadas")
+        capture("lombadas")
+        click("Lista")
+        icon("Buscar na estante")
+        enter("Título, autor ou ISBN", "mare")
+        await("Tempo de maré")
+        compose.onNodeWithText("Tempo de maré").performClick()
+        await("Seu progresso")
+        capture("livro")
+    }
+
+    @Test fun profileCanSwitchToDarkThemeAndReorderHome() {
+        seedBooks()
+        tab("Perfil")
+        click("Preferências")
+        click("Escuro")
+        click("Mostrar o livro antes da meta")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().preferences.bookFirst } }
+        icon("Voltar")
+        tab("Hoje")
+        await("Em leitura")
+        capture("hoje-escuro")
+        assertEquals(Appearance.DARK, runBlocking { repository.snapshot().preferences.appearance })
     }
 }

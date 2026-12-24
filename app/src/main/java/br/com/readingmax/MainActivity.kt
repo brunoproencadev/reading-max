@@ -18,6 +18,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import br.com.readingmax.domain.Appearance
 import br.com.readingmax.ui.PlanEditor
 import br.com.readingmax.ui.ReadingTheme
@@ -26,7 +28,9 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
-    private val model by viewModels<LibraryViewModel>()
+    private val model by viewModels<LibraryViewModel> {
+        viewModelFactory { initializer { LibraryViewModel(application as ReadingApplication) } }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

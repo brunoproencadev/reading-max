@@ -1,0 +1,32 @@
+<resources>
+    <string name="my_stats">Minhas leituras</string>
+    <string name="period_week">Semana</string>
+    <string name="period_month">Mês</string>
+    <string name="period_year">Ano</string>
+    <string name="period_all">Tudo</string>
+    <string name="days_recorded">Dias com leitura</string>
+    <string name="finished_total">Leituras concluídas</string>
+    <string name="individual_books">Livros distintos</string>
+    <string name="paper_progress">Páginas lidas</string>
+    <string name="audio_progress">Minutos de áudio percorridos</string>
+    <string name="ebook_time">Tempo em livros digitais</string>
+    <string name="duration_total">Tempo registrado</string>
+    <string name="panel">Personalizar Hoje</string>
+    <string name="week_option">Mostrar a semana</string>
+    <string name="forecast_option">Mostrar a previsão anual</string>
+    <string name="notes_option">Mostrar a última anotação</string>
+    <string name="book_first_option">Mostrar o livro antes da meta</string>
+    <string name="restore_panel">Restaurar painel</string>
+    <string name="app_theme">Aparência</string>
+    <string name="theme_system">Do sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
+    <string name="empty_stats">Registre uma sessão para ver seu tempo e seus avanços aqui.</string>
+    <string name="settings">Preferências</string>
+    <string name="period_breakdown">Tempo por formato</string>
+    <string name="stat_empty">Nenhuma sessão neste período.</string>
+    <string name="private_profile">Seus dados ficam neste dispositivo.</string>
+    <string name="stats_help">Os avanços somam apenas deslocamentos positivos. Releituras contam como novas leituras.</string>
+    <string name="last_logs">Sessões do período</string>
+    <string name="more_logs">Ver mais sessões</string>
+</resources>

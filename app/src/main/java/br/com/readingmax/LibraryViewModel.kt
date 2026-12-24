@@ -3,7 +3,7 @@ package br.com.readingmax
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.readingmax.data.Issue
 import br.com.readingmax.data.LibraryConflict
@@ -16,8 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
-class LibraryViewModel(application: android.app.Application) : AndroidViewModel(application) {
-    private val app = application as ReadingApplication
+class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
     private val state = MutableStateFlow<Library?>(null)
     val library = state.asStateFlow()
     private var observer: Job? = null
@@ -43,9 +42,9 @@ class LibraryViewModel(application: android.app.Application) : AndroidViewModel(
 
     fun dismissError() { error = null }
 
-    fun save(after: () -> Unit = {}, action: suspend LibraryRepository.() -> Unit) {
-        if (saving) return
-        saving = true
+    fun save(after: () -> Unit = {}, exclusive: Boolean = true, action: suspend LibraryRepository.() -> Unit) {
+        if (exclusive && saving) return
+        if (exclusive) saving = true
         viewModelScope.launch {
             try {
                 app.repository.action()
@@ -62,7 +61,7 @@ class LibraryViewModel(application: android.app.Application) : AndroidViewModel(
                 }
                 return@launch
             } finally {
-                saving = false
+                if (exclusive) saving = false
             }
             after()
         }

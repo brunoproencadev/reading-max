@@ -29,6 +29,8 @@ fun TodayScreen(
     library: Library,
     time: LocalDateTime,
     openPlan: () -> Unit,
+    add: () -> Unit,
+    open: (String) -> Unit,
 ) {
     val today = time.toLocalDate()
     val plan = requireNotNull(library.plan)
@@ -44,7 +46,25 @@ fun TodayScreen(
                 ActionIcon(R.drawable.ic_calendar, R.string.plan, openPlan)
             }
         }
-        DailyGoal(library, today, openPlan)
+        if (!library.preferences.bookFirst) DailyGoal(library, today, openPlan)
+        val next = library.next ?: library.volumes.firstOrNull {
+            it.reading.status == ReadingStatus.WISHLIST || it.reading.status == ReadingStatus.PAUSED
+        }
+        if (next != null) {
+            Section(stringResource(if (next in library.current) R.string.current_read else R.string.book_empty))
+            BookLine(next.book, next) { open(next.book.id) }
+            val goal = plan.goal(next, today, library.secondsOn(today))
+            if (goal.units != null && goal.units > 0) {
+                Text(stringResource(R.string.goal_units, positionLabel(next.book, next.position + goal.units)))
+            }
+            goal.completion?.let { Hint(stringResource(R.string.book_end, it.label())) }
+        } else {
+            Section(stringResource(R.string.book_empty))
+            Hint(stringResource(R.string.book_empty_hint))
+            Primary(R.string.add_book, R.drawable.ic_add, onClick = add)
+        }
+        if (library.preferences.bookFirst) DailyGoal(library, today, openPlan)
+        HorizontalDivider()
         if (library.preferences.showForecast) ForecastBlock(library, today)
         if (library.preferences.showNotes) library.sessions.firstOrNull { it.note.isNotBlank() }?.let { note ->
             HorizontalDivider()

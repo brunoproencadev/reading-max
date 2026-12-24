@@ -34,8 +34,10 @@ class LibraryRepository(private val db: ReadingDatabase) {
         dao.addPlan(PlanRow(plan))
     }
 
-    suspend fun setPreferences(preferences: Preferences) =
-        dao.savePreferences(PreferenceRow(preferences))
+    suspend fun updatePreferences(change: Preferences.() -> Preferences) = db.withTransaction {
+        val current = dao.preferences()?.preferences ?: Preferences()
+        dao.savePreferences(PreferenceRow(current.change()))
+    }
 
     suspend fun saveBook(book: Book, reading: Reading) = db.withTransaction {
         book.validate()
