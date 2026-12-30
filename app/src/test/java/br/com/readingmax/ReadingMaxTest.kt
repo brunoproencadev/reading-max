@@ -342,6 +342,39 @@ class ReadingMaxTest {
         assertEquals(ReadingStatus.FINISHED, state.readings.single().status)
     }
 
+    @Test fun suggestionConfirmsWithoutEditingAndCanBeCorrectedFromDetails() {
+        seedBooks(0)
+        tab("Explorar")
+        await("Dom Casmurro")
+        tab("Dom Casmurro")
+        await("Confira a edição")
+        compose.onNodeWithText("Autor ou autora").assertDoesNotExist()
+        compose.onNodeWithText("Título").assertDoesNotExist()
+        click("Escolher outra edição")
+        await("Buscar")
+        compose.onNode(hasSetTextAction() and hasText("Título, autor ou ISBN")).assertTextContains("Dom Casmurro")
+        icon("Voltar")
+        await("Confira a edição")
+        enter("Total de páginas", "215")
+        click("Adicionar à estante")
+        await("Seu progresso")
+        val first = runBlocking { repository.snapshot().volumes.single() }
+        assertEquals(215, first.book.length)
+        assertEquals(ReadingStatus.WISHLIST, first.reading.status)
+        assertEquals("Machado de Assis", first.book.author)
+        icon("Opções do livro")
+        tab("Corrigir dados da edição")
+        await("Autor ou autora")
+        enter("ISBN", "9788525406798")
+        click("Salvar")
+        tab("Confirmar alteração")
+        await("Seu progresso")
+        val changed = runBlocking { repository.snapshot().volumes.single() }
+        assertEquals("9788525406798", changed.book.isbn)
+        assertEquals(first.reading, changed.reading)
+        assertEquals(first.book.id, changed.book.id)
+    }
+
     @Test fun searchAndScannerCanBeCancelledWithoutCreatingBooks() {
         seedBooks(0)
         tab("Explorar")

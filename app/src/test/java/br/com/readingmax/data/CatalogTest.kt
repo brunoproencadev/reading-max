@@ -47,6 +47,18 @@ class CatalogTest {
         assertNull(brazilianHit(brazil, "9788525406798"))
     }
 
+    @Test fun separatesOnlyExplicitlyCreditedContributors() {
+        val item = JSONObject("""{"entries":[{"title":"O jardim","contributors":[
+            {"role":"Translator","name":"Lia"},{"role":"Ilustração","name":"Paula"},
+            {"role":"Support","name":"Rui"}]}]}""")
+        val book = editions(item, "Ana, Lia, Paula, Rui").single().book
+        assertEquals("Ana, Rui", book.author)
+        assertEquals("Lia", book.translator)
+        assertEquals("Paula", book.illustrator)
+        assertEquals("Ana, Lia", editions(JSONObject("""{"entries":[{"title":"O jardim"}]}"""),
+            "Ana, Lia").single().book.author)
+    }
+
     @Test fun otherEditionsPreferPortugueseWithoutAssumingTheWorkHasOneIsbn() {
         val list = editions(JSONObject("""{"entries":[{"title":"An edition","number_of_pages":280},
             {"title":"Outra edição","languages":[{"key":"/languages/por"}],"number_of_pages":300}]}"""), "Autora")

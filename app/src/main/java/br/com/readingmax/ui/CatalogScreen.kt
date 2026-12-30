@@ -16,10 +16,13 @@ import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
 import br.com.readingmax.domain.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalFocusManager
 import br.com.readingmax.data.Catalog
 import br.com.readingmax.data.CatalogHit
+import androidx.activity.compose.BackHandler
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -30,16 +33,19 @@ fun CatalogScreen(
     initial: String,
     back: () -> Unit,
     detail: (String) -> Unit,
-    select: (Book?) -> Unit,
+    save: (Book, Reading) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf(initial.take(200)) }
     var scanning by rememberSaveable { mutableStateOf(false) }
+    var manual by rememberSaveable { mutableStateOf(false) }
+    var selection by rememberSaveable { mutableStateOf<String?>(null) }
     var hits by remember { mutableStateOf<List<CatalogHit>?>(null) }
     var previous by remember { mutableStateOf<List<CatalogHit>?>(null) }
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
+    val listState = rememberLazyListState()
     val isbn = normalizeIsbn(query)
     if (scanning) {
         ScanScreen(back = { scanning = false }) {
@@ -73,8 +79,34 @@ fun CatalogScreen(
             }
         }
     }
+    if (manual) {
+        BackHandler { manual = false }
+        val draft = remember(query) {
+            when {
+                isbn != null -> Book(title = "", isbn = isbn)
+                query.isBlank() || invalid -> null
+                else -> Book(title = query.trim())
+            }
+        }
+        BookEditor(library, null, { manual = false }, draft, save)
+        return
+    }
+    selection?.let { serialized ->
+        val hit = remember(serialized) { Json.decodeFromString<CatalogHit>(serialized) }
+        BackHandler { selection = null }
+        EditionConfirmation(library, hit.book, back = { selection = null }, other = {
+            selection = null
+            if (hit.work != null) find(hit)
+            else if (hits == null || (isbn != null && previous == null)) {
+                query = hit.book.title.take(200)
+                previous = null
+                hits = null
+            }
+        }, save = save)
+        return
+    }
     LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { PageHeader(stringResource(R.string.add_book), back) }
@@ -93,13 +125,7 @@ fun CatalogScreen(
             Secondary(R.string.scan_book) { scanning = true }
         }
         item {
-            Secondary(R.string.catalog_manual) {
-                select(when {
-                    isbn != null -> Book(title = "", isbn = isbn)
-                    query.isBlank() || invalid -> null
-                    else -> Book(title = query.trim())
-                })
-            }
+            Secondary(R.string.catalog_manual) { manual = true }
         }
         item { Hint(stringResource(R.string.catalog_note)) }
         if (!loading && previous != null) item {
@@ -114,13 +140,17 @@ fun CatalogScreen(
             hits?.isEmpty() == true -> item { Text(stringResource(R.string.catalog_none)) }
             hits != null -> {
                 item {
-                    Section(stringResource(R.string.catalog_pick))
+                    Section(stringResource(R.string.catalog_results))
                     Hint(stringResource(R.string.catalog_hint))
                 }
                 items(hits.orEmpty()) { hit ->
                     val book = hit.book
                     val known = library.books.firstOrNull { it.isbn.isNotEmpty() && it.isbn == book.isbn }
-                    val open = { if (known != null) detail(known.id) else select(book) }
+                    val open = {
+                        if (known != null) detail(known.id)
+                        else selection = Json.encodeToString(hit.copy(book = book.copy(id = newId(),
+                            addedAt = System.currentTimeMillis())))
+                    }
                     HorizontalDivider()
                     BookLine(book, onClick = open)
                     val pages = book.length?.let { stringResource(R.string.catalog_pages, it) }

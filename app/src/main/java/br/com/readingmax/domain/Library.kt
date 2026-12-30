@@ -69,11 +69,14 @@ data class Book(
     val coverUrl: String = "",
     val source: String = "",
     val addedAt: Long = System.currentTimeMillis(),
+    val translator: String? = null,
+    val illustrator: String? = null,
 ) {
     val limit: Int? get() = if (format == Format.DIGITAL) 100 else length
 
     fun validate() {
         require(title.isNotBlank() && title.length <= 500 && author.length <= 500)
+        require(translator.orEmpty().length <= 500 && illustrator.orEmpty().length <= 500)
         require(length == null || length in 1..1_000_000)
         require(year == null || year in 1..9999)
         require(isbn.isEmpty() || isbn == normalizeIsbn(isbn))

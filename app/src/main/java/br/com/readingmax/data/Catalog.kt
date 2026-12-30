@@ -2,6 +2,8 @@ package br.com.readingmax.data
 
 import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.normalizeIsbn
+import br.com.readingmax.domain.searchKey
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +18,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
+@Serializable
 data class CatalogHit(val book: Book, val work: String? = null)
 
 private fun JSONArray?.objects(): List<JSONObject> =
@@ -31,6 +34,22 @@ private fun Int.extent() = takeIf { it in 1..1_000_000 }
 private val workId = Regex("/works/OL[0-9]+W")
 private fun cover(id: Int): String =
     if (id > 0) "https://covers.openlibrary.org/b/id/$id-M.jpg?default=false" else ""
+
+// Only move explicitly labelled names. Unclassified contributors stay as the source supplied them.
+private fun Book.withCredits(record: JSONObject?, authors: List<String>): Book {
+    val credits = record?.optJSONArray("contributors").objects()
+    if (credits.isEmpty()) return this
+    fun names(vararg roles: String) = credits.filter { it.text("role").searchKey() in roles }
+        .map { it.text("name") }.filter { it.isNotBlank() }.distinct()
+    val translators = names("translator", "tradutor", "tradutora", "traducao")
+    val illustrators = names("illustrator", "ilustrador", "ilustradora", "ilustracao")
+    val secondary = (translators + illustrators).toSet() - names("author", "autor", "autora").toSet()
+    return copy(
+        author = authors.filterNot { it in secondary }.joinToString(", ").take(500),
+        translator = translators.joinToString(", ").take(500).ifEmpty { null },
+        illustrator = illustrators.joinToString(", ").take(500).ifEmpty { null },
+    )
+}
 
 internal fun searchHits(json: JSONObject, requestedIsbn: String?): List<CatalogHit> =
     json.optJSONArray("docs").objects().mapNotNull { work ->
@@ -51,7 +70,7 @@ internal fun searchHits(json: JSONObject, requestedIsbn: String?): List<CatalogH
             coverUrl = cover((edition ?: work).optInt("cover_i")),
             source = "Open Library",
         )
-        CatalogHit(info, work.text("key").takeIf(workId::matches))
+        CatalogHit(info.withCredits(edition, work.values("author_name")), work.text("key").takeIf(workId::matches))
     }
 
 internal fun editions(json: JSONObject, author: String): List<CatalogHit> =
@@ -66,7 +85,7 @@ internal fun editions(json: JSONObject, author: String): List<CatalogHit> =
             year = yearOf(item.text("publish_date")), length = item.optInt("number_of_pages").extent(),
             coverUrl = cover(item.optJSONArray("covers")?.optInt(0) ?: 0),
             source = "Open Library",
-        ))
+        ).withCredits(item, author.split(", ")))
     }.sortedByDescending { it.book.language == "por" }
 
 internal fun brazilianHit(json: JSONObject, isbn: String): CatalogHit? {
@@ -79,9 +98,10 @@ internal fun brazilianHit(json: JSONObject, isbn: String): CatalogHit? {
     ))
 }
 
-class Catalog {
-    private val http = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(false).followRedirects(false).build()
+class Catalog(
+    private val http: OkHttpClient = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false).followRedirects(false).build(),
+) {
     private val lock = Mutex()
     private var lastCall = 0L
     private val recent = LinkedHashMap<String, Pair<Long, List<CatalogHit>>>()

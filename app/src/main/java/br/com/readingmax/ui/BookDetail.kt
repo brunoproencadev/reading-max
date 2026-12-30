@@ -40,6 +40,7 @@ fun BookDetail(
     val running = volume == library.active
     var removing by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     if (removing) ConfirmDelete(
         stringResource(R.string.remove_book), stringResource(R.string.delete_book), { removing = false },
     ) {
@@ -66,13 +67,27 @@ fun BookDetail(
             PageHeader(stringResource(reading.status.label), back) {
                 ActionIcon(R.drawable.ic_cards, R.string.notebook_book, notebook)
                 if (!running) {
-                    ActionIcon(R.drawable.ic_edit, R.string.book_edit, edit)
-                    ActionIcon(R.drawable.ic_trash, R.string.remove_book) { removing = true }
+                    Box {
+                        ActionIcon(R.drawable.ic_more, R.string.book_options) { menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.book_edit)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
+                                onClick = { menu = false; edit() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.book_delete), color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; removing = true },
+                            )
+                        }
+                    }
                 }
             }
             BookCover(book, Modifier.width(148.dp).align(Alignment.CenterHorizontally))
             Text(book.title, style = MaterialTheme.typography.headlineLarge)
             Text(book.author.ifBlank { stringResource(R.string.unknown_author) }, style = MaterialTheme.typography.titleMedium)
+            EditionCredits(book)
             Hint(listOf(stringResource(book.format.label), book.genre, book.publisher, book.year?.toString().orEmpty(),
                 book.language).filter(String::isNotBlank).joinToString(" · "))
             if (book.isbn.isNotEmpty()) Hint(stringResource(R.string.named_field, stringResource(R.string.isbn), book.isbn))
