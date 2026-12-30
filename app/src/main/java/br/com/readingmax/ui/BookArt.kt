@@ -3,7 +3,6 @@ package br.com.readingmax.ui
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
@@ -31,9 +30,11 @@ import br.com.readingmax.R
 import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.ReadingStatus
 import br.com.readingmax.domain.Volume
-import coil.compose.AsyncImage
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import br.com.readingmax.data.Artwork
 
-// Every generated jacket uses a 400 × 600 canvas so it prints the same on the shelf and in exports.
+// A simple paper label identifies books that have no confirmed cover.
 private data class Cloth(val base: Int, val ink: Int, val accent: Int)
 private val linen = 0xFFFFF1CE.toInt()
 private val inks = listOf(
@@ -55,7 +56,7 @@ private fun Canvas.rule(y: Float, color: Int, width: Float, inset: Float) {
 }
 
 fun Canvas.drawJacket(book: Book, serif: Typeface, sans: Typeface) {
-    val cloth = inks[book.seed % inks.size]
+    val cloth = Cloth(0xFFE8E1D5.toInt(), 0xFF35483E.toInt(), 0xFFBFB7A7.toInt())
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     drawRect(0f, 0f, 400f, 600f, paint.apply { color = cloth.base })
     rule(31f, cloth.accent, 400f, 36f)
@@ -80,47 +81,6 @@ fun Canvas.drawJacket(book: Book, serif: Typeface, sans: Typeface) {
         book.title.length <= 30 -> 46f
         else -> 37f
     }, 4)
-    paint.color = cloth.accent
-    when ((book.seed / 10) % 3) {
-        0 -> {
-            drawCircle(225f, 355f, 60f, paint)
-            for (index in 0..2) {
-                val height = 345f + index * 40
-                paint.color = cloth.ink
-                paint.alpha = 64 + 48 * index
-                drawPath(Path().apply {
-                    moveTo(0f, height + 30f)
-                    cubicTo(160f, height - 100f, 260f, height + 115f, 400f, height - 38f)
-                    lineTo(400f, 490f)
-                    lineTo(0f, 490f)
-                    close()
-                }, paint)
-            }
-        }
-        1 -> {
-            save()
-            translate(200f, 385f)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 4f
-            repeat(18) {
-                rotate(20f)
-                drawOval(-40f, -110f, 40f, 3f, paint)
-            }
-            restore()
-            paint.style = Paint.Style.FILL
-            paint.color = cloth.ink
-            drawCircle(200f, 385f, 26f, paint)
-        }
-        else -> {
-            paint.color = cloth.ink
-            drawCircle(202f, 378f, 86f, paint)
-            paint.color = cloth.base
-            drawCircle(238f, 359f, 78f, paint)
-            paint.color = cloth.accent
-            drawCircle(248f, 352f, 38f, paint)
-            repeat(7) { rule(464f + it * 6, cloth.accent, 400f, 60f + it * 14) }
-        }
-    }
     lines(book.author.uppercase(ptBR), 546f, sans, 23f, 2)
     rule(581f, cloth.accent, 400f, 36f)
     paint.shader = LinearGradient(0f, 0f, 31f, 0f,
@@ -130,23 +90,25 @@ fun Canvas.drawJacket(book: Book, serif: Typeface, sans: Typeface) {
 }
 
 @Composable
-fun BookCover(book: Book, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val serif = remember(context) { context.resources.getFont(R.font.lora) }
-    val sans = remember(context) { context.resources.getFont(R.font.sourcesans3) }
-    Box(modifier.aspectRatio(2f / 3f).shadow(4.dp, RoundedCornerShape(2.dp))) {
-        Canvas(Modifier.fillMaxSize()) {
-            with(drawContext.canvas.nativeCanvas) {
-                save()
-                scale(size.width / 400f, size.height / 600f)
-                drawJacket(book, serif, sans)
-                restore()
+fun BookCover(book: Book, modifier: Modifier = Modifier, art: Artwork? = rememberArtwork(book, 384, false)) {
+    val front = art?.front
+    Box(modifier.aspectRatio(2f / 3f), contentAlignment = Alignment.Center) {
+        if (front != null) {
+            Image(front.asImageBitmap(), null, contentScale = ContentScale.Fit,
+                modifier = Modifier.aspectRatio(front.width.toFloat() / front.height).shadow(3.dp, RoundedCornerShape(1.dp)))
+        } else {
+            val context = LocalContext.current
+            val serif = remember(context) { context.resources.getFont(R.font.lora) }
+            val sans = remember(context) { context.resources.getFont(R.font.sourcesans3) }
+            Canvas(Modifier.fillMaxSize().shadow(2.dp, RoundedCornerShape(1.dp))) {
+                with(drawContext.canvas.nativeCanvas) {
+                    save()
+                    scale(size.width / 400f, size.height / 600f)
+                    drawJacket(book, serif, sans)
+                    restore()
+                }
             }
         }
-        if (book.coverUrl.isNotBlank()) AsyncImage(
-            model = book.coverUrl, contentDescription = null,
-            contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize(),
-        )
     }
 }
 

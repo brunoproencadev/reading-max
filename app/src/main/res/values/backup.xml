@@ -2,7 +2,7 @@
     <string name="archive_section">Cópia de segurança</string>
     <string name="archive_export">Exportar acervo</string>
     <string name="archive_import">Importar acervo</string>
-    <string name="archive_info">O arquivo JSON inclui o plano, livros, avaliações, sessões salvas, anotações e cartões. Não inclui as imagens das capas nem o cronômetro aberto.</string>
+    <string name="archive_info">O JSON inclui plano, livros, avaliações, sessões, anotações e cartões. As fotos de capa e lombada ficam apenas neste aparelho. O arquivo não inclui imagens nem o cronômetro aberto.</string>
     <string name="archive_private">O arquivo contém seus textos em formato legível. Guarde-o em um local privado.</string>
     <string name="archive_bad">Arquivo inválido, incompatível ou maior que 8 MB. Nenhum dado foi importado.</string>
     <string name="archive_write_error">Não foi possível salvar a cópia. Verifique o destino e o tamanho do arquivo.</string>

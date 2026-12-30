@@ -1,0 +1,103 @@
+package br.com.readingmax.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import br.com.readingmax.R
+import br.com.readingmax.data.*
+import br.com.readingmax.domain.Book
+
+@Composable
+internal fun rememberArtwork(book: Book, edge: Int, includeSpine: Boolean = true): Artwork? =
+    key(book.frontPhoto, book.spinePhoto, book.coverUrl, book.isbn, edge, includeSpine) {
+        val context = LocalContext.current
+        val art by produceState<Artwork?>(null) {
+            value = context.loadArtwork(book, edge, includeSpine = includeSpine)
+        }
+        art
+    }
+
+@Composable
+internal fun CoverSource(art: Artwork?, modifier: Modifier = Modifier) {
+    Hint(stringResource(when (art?.origin) {
+        CoverOrigin.PHOTO -> R.string.art_photo
+        CoverOrigin.PUBLISHER -> R.string.art_publisher
+        CoverOrigin.ISBN -> R.string.art_isbn
+        CoverOrigin.EDITION -> R.string.art_edition
+        null -> if (art == null) R.string.art_loading else R.string.art_none
+    }), modifier)
+}
+
+@Composable
+internal fun ArtworkScreen(
+    book: Book,
+    back: () -> Unit,
+    resolve: (Boolean) -> Unit,
+    change: (Face, Bitmap?, () -> Unit) -> Unit,
+) {
+    var face by rememberSaveable(book.id) { mutableStateOf(Face.FRONT) }
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var removing by remember { mutableStateOf(false) }
+    val art = rememberArtwork(book, 960)
+    val source = photo
+    if (source != null) {
+        PhotoCrop(source, face, { photo = null }) { crop ->
+            change(crop.face, crop.image) { photo = null }
+        }
+        return
+    }
+    if (removing) ConfirmDelete(stringResource(R.string.art_delete_title),
+        stringResource(R.string.art_delete_hint), { removing = false }) {
+        removing = false
+        change(face, null) {}
+    }
+    Page {
+        PageHeader(stringResource(R.string.artwork), back)
+        FaceChoice(face) { face = it }
+        val front = face == Face.FRONT
+        val image = if (front) art?.front else art?.spine
+        when {
+            image != null -> Image(image.asImageBitmap(), book.title, Modifier.fillMaxWidth().height(238.dp))
+            art == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            !front -> Hint(stringResource(R.string.art_spine_none))
+        }
+        if (front) CoverSource(art)
+        if (front && book.hasUnconfirmedCover && book.frontPhoto == null) LegacyCover(book, resolve)
+        Text(stringResource(if (front) R.string.art_front_hint else R.string.art_spine_hint))
+        PhotoInput { photo = it }
+        Hint(stringResource(R.string.art_private))
+        if (book.photo(face) != null) {
+            TextButton(onClick = { removing = true }) {
+                Text(stringResource(R.string.art_delete), color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.LegacyCover(book: Book, resolve: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var loaded by remember(book.coverUrl) { mutableStateOf(false) }
+    val previous by produceState<Bitmap?>(null, book.coverUrl) {
+        value = context.legacyCover(book)
+        loaded = true
+    }
+    Hint(stringResource(R.string.art_pending))
+    val image = previous
+    if (image != null) {
+        Image(image.asImageBitmap(), book.title, Modifier.height(180.dp).align(Alignment.CenterHorizontally))
+        Secondary(R.string.art_legacy_yes) { resolve(true) }
+    } else if (loaded) Hint(stringResource(R.string.art_legacy_error))
+    else LinearProgressIndicator(Modifier.fillMaxWidth())
+    TextButton(onClick = { resolve(false) }) { Text(stringResource(R.string.art_legacy_no)) }
+    HorizontalDivider()
+}

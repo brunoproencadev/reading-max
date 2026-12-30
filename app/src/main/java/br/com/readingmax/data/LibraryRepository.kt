@@ -4,11 +4,15 @@ import androidx.room.withTransaction
 import br.com.readingmax.domain.*
 import java.time.LocalDate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import android.graphics.Bitmap
 
 enum class Issue { DUPLICATE, ACTIVE_TIMER, OUTDATED, FORMAT_LOCKED, EXTENT_TOO_SHORT, IMPORT_CONFLICT }
 class LibraryConflict(val issue: Issue) : IllegalStateException(issue.name)
 
-class LibraryRepository(private val db: ReadingDatabase) {
+class LibraryRepository(private val db: ReadingDatabase, private val photos: PhotoFiles) {
     private val dao = db.library()
     val library = db.invalidationTracker
         .createFlow("plans", "preferences", "books", "readings", "sessions", "timer", "entries", "attempts")
@@ -45,7 +49,33 @@ class LibraryRepository(private val db: ReadingDatabase) {
         dao.savePreferences(PreferenceRow(updated))
     }
 
-    suspend fun saveBook(book: Book, reading: Reading) = db.withTransaction {
+    // Complete the database/file hand-off even if the activity closes during a write.
+    private suspend fun changePhotos(photo: BookPhoto?, change: suspend (String?) -> List<String>) =
+        withContext(Dispatchers.IO + NonCancellable) {
+            val added = photo?.let(photos::write)
+            val obsolete = try {
+                db.withTransaction { change(added) }
+            } catch (failure: Throwable) {
+                added?.let { photos.file(it).delete() }
+                throw failure
+            }
+            obsolete.forEach { photos.file(it).delete() }
+        }
+
+    suspend fun setPhoto(expected: Book, face: Face, image: Bitmap?) =
+        changePhotos(image?.let { BookPhoto(face, it) }) { id ->
+            if (dao.book(expected.id)?.book != expected) throw LibraryConflict(Issue.OUTDATED)
+            dao.saveBook(BookRow(expected.withPhoto(face, id)))
+            listOfNotNull(expected.photo(face))
+        }
+
+    suspend fun resolveLegacyCover(expected: Book, accept: Boolean) = db.withTransaction {
+        if (!expected.hasUnconfirmedCover || dao.book(expected.id)?.book != expected) throw LibraryConflict(Issue.OUTDATED)
+        val url = if (accept) expected.coverUrl.replace("-M.jpg", "-L.jpg") else ""
+        dao.saveBook(BookRow(expected.copy(coverUrl = url)))
+    }
+
+    suspend fun saveBook(book: Book, reading: Reading, photo: BookPhoto? = null) = changePhotos(photo) { file ->
         book.validate()
         require(book.id == reading.bookId)
         require(reading.initial in 0..(book.limit ?: 1_000_000))
@@ -70,8 +100,17 @@ class LibraryRepository(private val db: ReadingDatabase) {
         } else {
             require(state.byReading[reading.id] == null)
         }
-        dao.saveBook(BookRow(book))
+        val old = previous?.book
+        val changedEdition = old != null && (old.isbn != book.isbn || old.format != book.format)
+        var updated = when {
+            changedEdition -> book.withoutPhotos().copy(coverUrl = "", source = "")
+            old == null -> book.withoutPhotos()
+            else -> book.copy(frontPhoto = old.frontPhoto, spinePhoto = old.spinePhoto)
+        }
+        if (photo != null) updated = updated.withPhoto(photo.face, file)
+        dao.saveBook(BookRow(updated))
         dao.saveReading(ReadingRow(reading.withStatus(reading.status)))
+        listOfNotNull(old?.frontPhoto, old?.spinePhoto).filterNot { it == updated.frontPhoto || it == updated.spinePhoto }
     }
 
     private fun Reading.withStatus(status: ReadingStatus) = copy(
@@ -79,7 +118,7 @@ class LibraryRepository(private val db: ReadingDatabase) {
         finishedOn = if (status == ReadingStatus.FINISHED) finishedOn ?: LocalDate.now().toEpochDay() else null,
     )
 
-    suspend fun removeBook(bookId: String) = db.withTransaction {
+    suspend fun removeBook(bookId: String) = changePhotos(null) {
         val state = snapshot()
         if (state.active?.book?.id == bookId) throw LibraryConflict(Issue.ACTIVE_TIMER)
         if (bookId in state.shelf.positions) {
@@ -87,6 +126,8 @@ class LibraryRepository(private val db: ReadingDatabase) {
             dao.savePreferences(PreferenceRow(state.preferences.copy(shelf = settings)))
         }
         dao.removeBook(bookId)
+        val book = state.byBook[bookId]
+        listOfNotNull(book?.frontPhoto, book?.spinePhoto)
     }
 
     suspend fun startAgain(readingId: String) = db.withTransaction {
@@ -210,7 +251,7 @@ class LibraryRepository(private val db: ReadingDatabase) {
             dao.savePreferences(PreferenceRow(backup.preferences))
         }
         val isbn = state.books.map { it.isbn }.filter(String::isNotEmpty).toSet()
-        merge(state.books, backup.books, Book::id) {
+        merge(state.books.map(Book::withoutPhotos), backup.books, Book::id) {
             if (it.isbn in isbn) conflict()
             dao.saveBook(BookRow(it))
         }

@@ -26,7 +26,9 @@ class CatalogFlowTest {
         val request = chain.request()
         val body = when (request.url.encodedPath) {
             "/search.json" -> """{"docs":[{"key":"/works/OL1W","title":"O vale","author_name":["Ana"],
-                "editions":{"docs":[{"title":"O vale","publisher":["Rio"],"isbn":["9780306406157"]}]}}]}"""
+                "editions":{"docs":[{"key":"/books/OL222M","title":"O vale","publisher":["Rio"],"isbn":["9780306406157"]}]}}]}"""
+            "/books/OL222M.json" -> """{"key":"/books/OL222M","title":"O vale","number_of_pages":336,
+                "isbn_13":["9780306406157"],"contributors":[{"name":"Lia","role":"Translator"}]}"""
             "/works/OL1W/editions.json" -> """{"entries":[
                 {"title":"O vale","publishers":["Serra"],"number_of_pages":263,"isbn_13":["9788525406798"]},
                 {"title":"O vale","publishers":["Sul"],"isbn_13":["9788535902778"]}]}"""
@@ -42,6 +44,26 @@ class CatalogFlowTest {
         compose.onNodeWithText(text).performClick()
     }
 
+    @Test fun photoNeedsApprovalAndCanBeReframedWithoutChangingTheChosenFace() {
+        val bitmap = android.graphics.Bitmap.createBitmap(512, 74, android.graphics.Bitmap.Config.ARGB_8888)
+        var selected: br.com.readingmax.data.BookPhoto? = null
+        compose.setContent {
+            ReadingTheme { br.com.readingmax.ui.PhotoCrop(bitmap, null, {}) { selected = it } }
+        }
+        fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+        click("Lombada")
+        click("Girar 90°")
+        click("Conferir recorte")
+        assertNull(selected)
+        click("Voltar ao recorte")
+        click("Conferir recorte")
+        click("Usar esta foto")
+        val result = requireNotNull(selected)
+        assertEquals(br.com.readingmax.data.Face.SPINE, result.face)
+        assertEquals(74, result.image.width)
+        assertEquals(512, result.image.height)
+    }
+
     @Test fun changingEditionDoesNotAddTheFirstResultOrDuplicateAnExistingIsbn() {
         val known = Book(title = "O vale", isbn = "9788535902778")
         val library = Library(listOf(Plan()), Preferences(), listOf(known),
@@ -50,13 +72,16 @@ class CatalogFlowTest {
         val added = mutableListOf<Book>()
         compose.setContent {
             ReadingTheme(false) {
-                CatalogScreen(library, catalog, "O vale", {}, { opened = it }) { book, _ -> added += book }
+                CatalogScreen(library, catalog, "O vale", {}, { opened = it }) { book, _, _ -> added += book }
             }
         }
         compose.onNodeWithText("Buscar").performClick()
         result("Usar esta edição")
         compose.onNodeWithText("Confira a edição").assertExists()
         compose.onNodeWithText("Autor ou autora").assertDoesNotExist()
+        compose.waitUntil(6000) { compose.onAllNodesWithText("336 pág.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Tradução · Lia").assertExists()
+        compose.onNodeWithText("Total de páginas").assertDoesNotExist()
         compose.onNodeWithText("Escolher outra edição").performScrollTo().performClick()
         result("Já na estante")
         assertEquals(known.id, opened)

@@ -342,6 +342,22 @@ class ReadingMaxTest {
         assertEquals(ReadingStatus.FINISHED, state.readings.single().status)
     }
 
+    @Test fun aBookWithoutArtworkOffersSeparatePhotosWithoutOpeningTheEditor() {
+        seedBooks()
+        click("O vale dos girassóis")
+        await("Seu progresso")
+        compose.onNodeWithText("Adicionar capa").performScrollTo().performClick()
+        await("Capa e lombada")
+        compose.onNodeWithText("Capa").assertExists()
+        compose.onNodeWithText("Lombada").assertExists()
+        compose.onNodeWithText("Autor ou autora").assertDoesNotExist()
+        click("Lombada")
+        await("Fotografar")
+        icon("Voltar")
+        await("Seu progresso")
+        assertEquals("O vale dos girassóis", runBlocking { repository.snapshot().next!!.book.title })
+    }
+
     @Test fun suggestionConfirmsWithoutEditingAndCanBeCorrectedFromDetails() {
         seedBooks(0)
         tab("Explorar")

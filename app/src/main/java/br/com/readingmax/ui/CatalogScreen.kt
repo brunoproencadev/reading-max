@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalFocusManager
 import br.com.readingmax.data.Catalog
 import br.com.readingmax.data.CatalogHit
+import br.com.readingmax.data.BookPhoto
+import br.com.readingmax.data.Face
 import androidx.activity.compose.BackHandler
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CancellationException
@@ -33,10 +35,13 @@ fun CatalogScreen(
     initial: String,
     back: () -> Unit,
     detail: (String) -> Unit,
-    save: (Book, Reading) -> Unit,
+    save: (Book, Reading, BookPhoto?) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf(initial.take(200)) }
     var scanning by rememberSaveable { mutableStateOf(false) }
+    var scanned by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var approved by remember { mutableStateOf<BookPhoto?>(null) }
+    val confirm: (Book, Reading) -> Unit = { book, reading -> save(book, reading, approved) }
     var manual by rememberSaveable { mutableStateOf(false) }
     var selection by rememberSaveable { mutableStateOf<String?>(null) }
     var hits by remember { mutableStateOf<List<CatalogHit>?>(null) }
@@ -48,12 +53,21 @@ fun CatalogScreen(
     val listState = rememberLazyListState()
     val isbn = normalizeIsbn(query)
     if (scanning) {
-        ScanScreen(back = { scanning = false }) {
-            query = it
+        ScanScreen(back = { scanning = false }) { text, image ->
+            query = text
+            approved = null
+            scanned = image
             hits = null
             previous = null
             failed = false
             scanning = false
+        }
+        return
+    }
+    scanned?.let { image ->
+        PhotoCrop(image, null, back = { scanned = null }) { crop ->
+            approved = crop
+            scanned = null
         }
         return
     }
@@ -88,11 +102,22 @@ fun CatalogScreen(
                 else -> Book(title = query.trim())
             }
         }
-        BookEditor(library, null, { manual = false }, draft, save)
+        BookEditor(library, null, { manual = false }, draft, confirm)
         return
     }
     selection?.let { serialized ->
         val hit = remember(serialized) { Json.decodeFromString<CatalogHit>(serialized) }
+        LaunchedEffect(serialized) {
+            if (hit.edition == null) return@LaunchedEffect
+            val book = try {
+                catalog.complete(hit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                hit.book
+            }
+            if (selection == serialized) selection = Json.encodeToString(hit.copy(book = book, edition = null))
+        }
         BackHandler { selection = null }
         EditionConfirmation(library, hit.book, back = { selection = null }, other = {
             selection = null
@@ -102,7 +127,9 @@ fun CatalogScreen(
                 previous = null
                 hits = null
             }
-        }, save = save)
+        }, photo = approved, loading = hit.edition != null, skip = {
+            selection = Json.encodeToString(hit.copy(edition = null))
+        }, save = confirm)
         return
     }
     LazyColumn(
@@ -110,6 +137,15 @@ fun CatalogScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { PageHeader(stringResource(R.string.add_book), back) }
+        approved?.let { crop ->
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(if (crop.face == Face.FRONT) R.string.art_scanned_front else R.string.art_scanned_spine),
+                        Modifier.weight(1f))
+                    ActionIcon(R.drawable.ic_trash, R.string.art_discard) { approved = null }
+                }
+            }
+        }
         item {
             Field(query, R.string.catalog_label, max = 200, error = if (invalid) stringResource(R.string.catalog_invalid) else null) {
                 query = it

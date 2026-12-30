@@ -5,12 +5,13 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.room.Room
 import br.com.readingmax.data.LibraryRepository
+import br.com.readingmax.data.PhotoFiles
 import br.com.readingmax.data.ReadingDatabase
 import br.com.readingmax.domain.ClockSample
 
 class ReadingApplication : Application() {
     internal val database by lazy { Room.databaseBuilder(this, ReadingDatabase::class.java, "reading-max.db").build() }
-    val repository by lazy { LibraryRepository(database) }
+    val repository by lazy { LibraryRepository(database, PhotoFiles(this)) }
 
     private val boot by lazy { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }
     fun sample() = ClockSample(SystemClock.elapsedRealtime(), boot, System.currentTimeMillis())

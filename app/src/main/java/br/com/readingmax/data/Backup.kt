@@ -10,7 +10,6 @@ import kotlinx.serialization.json.Json
 
 private const val MAX_BYTES = 8 * 1024 * 1024
 private val codec = Json { encodeDefaults = true }
-private val cover = Regex("https://covers\\.openlibrary\\.org/b/id/[1-9][0-9]{0,9}-M\\.jpg\\?default=false")
 
 @Serializable
 data class Backup(
@@ -41,7 +40,7 @@ data class Backup(
             unique(it.id)
             it.validate()
             require(it.isbn.isEmpty() || isbn.add(it.isbn))
-            require(it.coverUrl.isEmpty() || cover.matches(it.coverUrl))
+            require(it.frontPhoto == null && it.spinePhoto == null)
             require(it.genre.length <= 500 && it.language.length <= 500 && it.publisher.length <= 500 && it.source.length <= 100)
         }
         val byBook = books.associateBy { it.id }
@@ -97,4 +96,4 @@ data class Backup(
     }
 }
 
-fun Library.backup() = Backup(1, plans, preferences, books, readings, sessions, entries, attempts)
+fun Library.backup() = Backup(1, plans, preferences, books.map(Book::withoutPhotos), readings, sessions, entries, attempts)

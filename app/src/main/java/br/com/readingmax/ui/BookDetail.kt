@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import br.com.readingmax.LibraryViewModel
+import br.com.readingmax.data.withPublisherCredits
 import java.time.LocalDate
 
 @Composable
@@ -28,6 +29,7 @@ fun BookDetail(
     model: LibraryViewModel,
     back: () -> Unit,
     edit: () -> Unit,
+    artwork: () -> Unit,
     timer: () -> Unit,
     manual: () -> Unit,
     editSession: (String) -> Unit,
@@ -84,14 +86,18 @@ fun BookDetail(
                     }
                 }
             }
-            BookCover(book, Modifier.width(148.dp).align(Alignment.CenterHorizontally))
+            val art = rememberArtwork(book, 960)
+            BookCover(book, Modifier.width(148.dp).align(Alignment.CenterHorizontally), art)
             Text(book.title, style = MaterialTheme.typography.headlineLarge)
-            Text(book.author.ifBlank { stringResource(R.string.unknown_author) }, style = MaterialTheme.typography.titleMedium)
-            EditionCredits(book)
+            val credits = book.withPublisherCredits()
+            Text(credits.author.ifBlank { stringResource(R.string.unknown_author) }, style = MaterialTheme.typography.titleMedium)
+            EditionCredits(credits)
             Hint(listOf(stringResource(book.format.label), book.genre, book.publisher, book.year?.toString().orEmpty(),
                 book.language).filter(String::isNotBlank).joinToString(" · "))
             if (book.isbn.isNotEmpty()) Hint(stringResource(R.string.named_field, stringResource(R.string.isbn), book.isbn))
             if (book.source.isNotEmpty()) Hint(stringResource(R.string.edition_source, book.source))
+            CoverSource(art)
+            Secondary(if (art != null && art.front == null) R.string.add_cover else R.string.artwork, artwork)
             if (finished) {
                 reading.finishedOn?.let { Text(stringResource(R.string.completed_date, LocalDate.ofEpochDay(it).label())) }
                 Review(reading, { story(reading.id) }) { stars, note -> model.save { rate(reading.id, stars, note) } }

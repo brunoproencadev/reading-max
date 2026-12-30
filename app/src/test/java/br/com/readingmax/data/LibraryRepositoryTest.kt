@@ -31,12 +31,102 @@ class LibraryRepositoryTest {
 
     @Before fun open() {
         database = Room.databaseBuilder(context, ReadingDatabase::class.java, file).build()
-        repository = LibraryRepository(database)
+        repository = LibraryRepository(database, PhotoFiles(context))
     }
 
     @After fun close() {
         database.close()
         context.deleteDatabase(file)
+    }
+
+    @Test fun oldLibraryKeepsProgressAndLegacyArtworkNeedsConfirmation() = runBlocking {
+        database.close()
+        val schema = org.json.JSONObject(java.io.File(
+            "schemas/br.com.readingmax.data.ReadingDatabase/3.json").readText()).getJSONObject("database")
+        val legacy = "https://covers.openlibrary.org/b/id/123-M.jpg?default=false"
+        context.openOrCreateDatabase(file, 0, null).use { sqlite ->
+            val tables = schema.getJSONArray("entities")
+            for (i in 0 until tables.length()) {
+                val table = tables.getJSONObject(i)
+                fun apply(statement: String) = sqlite.execSQL(statement.replace("\${TABLE_NAME}", table.getString("tableName")))
+                apply(table.getString("createSql"))
+                val indices = table.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) apply(indices.getJSONObject(j).getString("createSql"))
+            }
+            sqlite.execSQL("INSERT INTO books VALUES (?, 'Água viva', '', 'PRINT', 200, '', '', NULL, '', '', 1, ?, 'Open Library', 123)",
+                arrayOf(book.id, legacy))
+            sqlite.execSQL("INSERT INTO readings VALUES (?, ?, 'READING', 0, 45, NULL, NULL, '')",
+                arrayOf(reading.id, book.id))
+            sqlite.execSQL("INSERT INTO sessions VALUES (?, ?, 1, 55, 0, 12, 1200, 'teste', 0)",
+                arrayOf(session.id, reading.id))
+            sqlite.version = 3
+        }
+        open()
+        val state = repository.snapshot()
+        assertEquals(12, state.next!!.position)
+        assertEquals("teste", state.sessions.single().note)
+        assertEquals(book.id, state.books.single().id)
+        assertEquals(legacy, state.books.single().coverUrl)
+        assertTrue(state.books.single().hasUnconfirmedCover)
+        assertTrue(state.books.single().coverCandidates().isEmpty())
+        val archive = state.backup().copy(plans = listOf(Plan()))
+        val old = org.json.JSONObject(archive.encode().decodeToString())
+        old.getJSONArray("books").getJSONObject(0).apply {
+            remove("translator")
+            remove("illustrator")
+        }
+        assertEquals(archive, Backup.read(old.toString().byteInputStream(), LocalDate.now()))
+        repository.resolveLegacyCover(state.books.single(), true)
+        assertEquals("https://covers.openlibrary.org/b/id/123-L.jpg?default=false",
+            repository.snapshot().books.single().coverCandidates().first().url)
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun localArtworkIsPrivateAndSurvivesReopenAndBackupMerge() = runBlocking {
+        val files = PhotoFiles(context)
+        val front = android.graphics.Bitmap.createBitmap(384, 620, android.graphics.Bitmap.Config.ARGB_8888)
+        front.eraseColor(android.graphics.Color.RED)
+        val spine = android.graphics.Bitmap.createBitmap(77, 620, android.graphics.Bitmap.Config.ARGB_8888)
+        spine.eraseColor(android.graphics.Color.BLUE)
+        repository.setPlan(Plan())
+        repository.saveBook(book, reading, BookPhoto(Face.FRONT, front))
+        repository.saveSession(session, finish = true)
+        repository.rate(reading.id, 5, "Gostei")
+        val withFront = repository.snapshot().books.single()
+        repository.setPhoto(withFront, Face.SPINE, spine)
+        assertTrue(runCatching { repository.setPhoto(withFront, Face.FRONT, null) }.isFailure)
+        database.close()
+        open()
+        val state = repository.snapshot()
+        val current = state.books.single()
+        val coverFile = files.file(current.frontPhoto!!)
+        val spineFile = files.file(current.spinePhoto!!)
+        assertTrue(coverFile.isFile && spineFile.isFile)
+        val art = context.loadArtwork(current, 720, offline = true)
+        assertEquals(CoverOrigin.PHOTO, art.origin)
+        assertEquals(384, art.front!!.width)
+        assertEquals(77, art.spine!!.width)
+        assertTrue(android.graphics.Color.red(art.front.getPixel(32, 32)) > 240)
+        assertTrue(android.graphics.Color.blue(art.spine.getPixel(32, 32)) > 240)
+        val bytes = state.backup().encode()
+        assertFalse(bytes.decodeToString().contains(current.frontPhoto))
+        assertFalse(bytes.decodeToString().contains("spinePhoto"))
+        repository.restore(Backup.read(bytes.inputStream(), LocalDate.now()), emptyShelf = false)
+        assertEquals(state, repository.snapshot())
+        repository.setPhoto(current, Face.FRONT, null)
+        assertNull(repository.snapshot().books.single().frontPhoto)
+        assertFalse(coverFile.exists())
+        val updated = repository.snapshot().volumes.single()
+        assertTrue(spineFile.exists())
+        assertEquals(5, updated.reading.rating)
+        assertEquals(listOf(session), updated.sessions)
+        repository.saveBook(updated.book.copy(isbn = "9788525406798"), updated.reading)
+        assertNull(repository.snapshot().books.single().spinePhoto)
+        assertFalse(spineFile.exists())
+        repository.setPhoto(repository.snapshot().books.single(), Face.FRONT, front)
+        val last = files.file(repository.snapshot().books.single().frontPhoto!!)
+        repository.removeBook(book.id)
+        assertFalse(last.exists())
     }
 
     @Test fun recoversPlanAndPausedTimerAfterReopeningDatabase() = runBlocking {

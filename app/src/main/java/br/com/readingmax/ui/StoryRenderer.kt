@@ -10,12 +10,9 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.content.FileProvider
-import androidx.core.graphics.drawable.toBitmap
+import br.com.readingmax.data.loadArtwork
 import br.com.readingmax.R
 import br.com.readingmax.domain.Book
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.CachePolicy
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -30,11 +27,7 @@ data class StoryOptions(
 )
 
 suspend fun Context.catalogCover(book: Book, width: Int, offline: Boolean = false): Bitmap? {
-    if (book.coverUrl.isBlank()) return null
-    val request = ImageRequest.Builder(this).data(book.coverUrl).allowHardware(false)
-        .networkCachePolicy(if (offline) CachePolicy.DISABLED else CachePolicy.ENABLED)
-        .size(width, width * 3 / 2).build()
-    return imageLoader.execute(request).drawable?.toBitmap()
+    return loadArtwork(book, width * 3 / 2, offline, includeSpine = false).front
 }
 
 fun Context.renderStory(book: Book, jacket: Bitmap?, options: StoryOptions): Bitmap {

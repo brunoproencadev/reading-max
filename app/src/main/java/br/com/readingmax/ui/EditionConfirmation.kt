@@ -11,6 +11,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
 import br.com.readingmax.domain.*
+import br.com.readingmax.data.*
 
 @Composable
 internal fun EditionCredits(book: Book) {
@@ -25,6 +26,9 @@ internal fun EditionConfirmation(
     book: Book,
     back: () -> Unit,
     other: () -> Unit,
+    photo: BookPhoto? = null,
+    loading: Boolean = false,
+    skip: () -> Unit = {},
     save: (Book, Reading) -> Unit,
 ) {
     var pages by rememberSaveable(book.id) { mutableStateOf("") }
@@ -36,7 +40,9 @@ internal fun EditionConfirmation(
     val duplicate = book.isbn.isNotBlank() && library.books.any { it.isbn == book.isbn }
     Page {
         PageHeader(stringResource(R.string.catalog_pick), back)
-        BookCover(book, Modifier.width(148.dp).align(Alignment.CenterHorizontally))
+        val artwork = if (photo?.face == Face.FRONT) Artwork(photo.image, origin = CoverOrigin.PHOTO)
+            else rememberArtwork(book, 960)?.copy(spine = photo?.image)
+        BookCover(book, Modifier.width(148.dp).align(Alignment.CenterHorizontally), artwork)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(book.title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
@@ -54,7 +60,10 @@ internal fun EditionConfirmation(
         else if (library.books.any { it.title.equals(book.title, ignoreCase = true) }) {
             Hint(stringResource(R.string.maybe_duplicate))
         }
-        if (book.format == Format.PRINT && book.length == null) {
+        if (loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            TextButton(onClick = skip) { Text(stringResource(R.string.catalog_skip)) }
+        } else if (book.format == Format.PRINT && book.length == null) {
             Field(pages, R.string.length, number = true, max = 7,
                 error = if (invalid) stringResource(R.string.extent_error) else null) { pages = it }
             if (pages.isEmpty()) Hint(stringResource(R.string.length_optional))
@@ -68,7 +77,7 @@ internal fun EditionConfirmation(
             }
             SwitchRow(stringResource(R.string.owned), owned) { owned = it }
         }
-        Primary(R.string.catalog_confirm, R.drawable.ic_shelf, !invalid && !duplicate) {
+        Primary(R.string.catalog_confirm, R.drawable.ic_shelf, !loading && !invalid && !duplicate) {
             val edition = book.copy(owned = owned, length = book.length ?: pages.toIntOrNull())
             save(edition, Reading(bookId = edition.id, status = status))
         }

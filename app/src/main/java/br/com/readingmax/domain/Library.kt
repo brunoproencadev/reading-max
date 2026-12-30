@@ -71,6 +71,8 @@ data class Book(
     val addedAt: Long = System.currentTimeMillis(),
     val translator: String? = null,
     val illustrator: String? = null,
+    @kotlinx.serialization.Transient val frontPhoto: String? = null,
+    @kotlinx.serialization.Transient val spinePhoto: String? = null,
 ) {
     val limit: Int? get() = if (format == Format.DIGITAL) 100 else length
 
@@ -80,9 +82,13 @@ data class Book(
         require(length == null || length in 1..1_000_000)
         require(year == null || year in 1..9999)
         require(isbn.isEmpty() || isbn == normalizeIsbn(isbn))
-        require(coverUrl.isEmpty() || coverUrl.startsWith("https://"))
+        require(coverUrl.isEmpty() || catalogCoverPattern.matches(coverUrl))
     }
+
+    fun withoutPhotos() = copy(frontPhoto = null, spinePhoto = null)
 }
+
+internal val catalogCoverPattern = Regex("https://covers\\.openlibrary\\.org/b/id/[1-9][0-9]{0,9}-[ML]\\.jpg\\?default=false")
 
 @Serializable
 data class Reading(
