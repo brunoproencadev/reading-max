@@ -162,6 +162,10 @@ O [backlog](todo.md) contém os recortes executáveis. A ordem prioriza a primei
 
 Gradle: `./gradlew testDebugUnitTest lintDebug assembleDebug` antes de cada checkpoint e `./gradlew connectedDebugAndroidTest` quando houver emulador/aparelho. Testes unitários de domínio com relógio controlável, testes Room de migração e idempotência, Compose UI para fluxo principal e acessibilidade, Firebase Emulator para isolamento, testes em Android físico para câmera, widgets, sessão persistente e compartilhamento. Fases de IA exigem casos anotados e rubricas antes de uso amplo. Manter fixtures de livros fictícios e imagens próprias para teste. Checkpoints do backlog são critérios de prontidão; iniciar a implementação após revisão do planejamento.
 
+## Revisão visual da versão pessoal
+
+A [proposta de edição física, estante e Story](visual-edicao-e-story.md) detalha a evolução da 0.1.0 a partir do teste de uso. Ela cobre a capa e a lombada do exemplar, a confirmação de edições de catálogo, a renderização tridimensional, o resumo do plano e a composição do Story. Os recortes estão no [backlog](todo.md#edições-físicas-e-experiência-visual).
+
 ## Referências técnicas consultadas
 
 - [Android offline-first](https://developer.android.com/topic/architecture/data-layer/offline-first) · [WorkManager](https://developer.android.com/reference/androidx/work/WorkManager)

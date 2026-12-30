@@ -86,6 +86,8 @@ flowchart LR
 
 ## Padrões de tela
 
+A [proposta visual da próxima etapa](../tasks/visual-edicao-e-story.md) detalha o exemplar tridimensional, a confirmação de edição, o resumo do plano e a composição do Story. Os padrões abaixo registram a direção inicial.
+
 ### 1. Onboarding
 
 Quatro passos curtos com indicador de progresso, voltar e continuar. Objetivos e gêneros, rotina semanal e turno, formatos, histórico dos últimos 12 meses e primeiro livro. Permitir pular dados opcionais e revisar depois. Ao finalizar, exibir plano de partida, premissas e botão “Usar este plano”. Solicitar permissões de câmera e notificação quando o usuário iniciar essas funções.

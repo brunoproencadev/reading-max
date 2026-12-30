@@ -18,6 +18,22 @@ O quadro mantém as dependências e os critérios do plano inicial. Os tamanhos 
 
 Ver o [guia da versão Android](../docs/android.md) para executar os testes e o roteiro em aparelho.
 
+## Edições físicas e experiência visual
+
+A [proposta visual](visual-edicao-e-story.md) define os estados de cada tela e os critérios de fidelidade. Cada recorte deve deixar o app executável. Publicar os commits da etapa no GitHub antes de iniciar a seguinte.
+
+| ID | Entrega | Dep. | Verificação | Commit previsto |
+| --- | --- | --- | --- | --- |
+| V1 | Confirmar a edição com dados preenchidos e fluxo separado de correção. | — | Testar busca, edição alternativa, ISBN duplicado e cadastro manual. Adicionar uma edição encontrada sem editar título ou autoria. | `feat(acervo): simplifica a confirmação da edição` |
+| V2 | Resolver a capa por edição e vincular fotos recortadas de capa e lombada. | V1 | Conferir duas edições da mesma obra, ausência de capa, foto inválida, reabertura offline e migração da biblioteca. | `feat(capas): vincula imagens à edição confirmada` |
+| V3 | Renderizar o exemplar tridimensional na estante e no detalhe. | V2 | Comparar o render com o exemplar físico, conferir proporções e sombra de contato. Verificar listas, widgets, rolagem e alternativa acessível. | `feat(estante): renderiza exemplares em três dimensões` |
+| V4 | Usar o exemplar tridimensional no Story e tornar a frase de abertura opcional. | V3 | Conferir os dois modelos, títulos longos e prévia igual ao PNG. Com a frase desligada, verificar a composição sem o espaço reservado. | `feat(story): destaca o exemplar e permite ocultar a frase de abertura` |
+| V5 | Reorganizar a montagem do plano e apresentar a rotina em um resumo. | V1, V3 | Conferir rotina, escolha opcional do primeiro livro e previsão com e sem calibração. Verificar retomada e edição de planos existentes. | `feat(plano): apresenta a rotina e a previsão na confirmação` |
+
+- [ ] Após V2, conferir a edição por ISBN, a capa importada pelo leitor e a migração sem perda de dados.
+- [ ] Após V3, revisar a estante com capas e lombadas reais em Android e conferir toque, contraste e desempenho.
+- [ ] Após V4 e V5, verificar a jornada do primeiro plano ao Story no dispositivo. Rodar `testDebugUnitTest`, `lintDebug` e `assembleDebug`. Entregar APK e publicar os commits.
+
 ## Critérios por fase
 
 | ID | Recorte | Dep. | Área / tamanho | Critério de aceitação e verificação |
