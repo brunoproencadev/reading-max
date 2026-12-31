@@ -113,6 +113,8 @@ internal suspend fun Context.widgetViews(
                 val limit = book.book.limit
                 setViewVisibility(R.id.widget_progress, if (limit == null) View.GONE else View.VISIBLE)
                 if (limit != null) setProgressBar(R.id.widget_progress, limit, book.position, false)
+            } else {
+                setImageViewResource(R.id.widget_cover, 0)
             }
         }
         R.layout.widget_shelf -> {
@@ -122,14 +124,19 @@ internal suspend fun Context.widgetViews(
                 library.volumes.isEmpty() -> getString(R.string.widget_no_book)
                 else -> getString(R.string.widget_books_count, library.books.size)
             })
+            val volumes = if (privateBooks) emptyList() else library.orderedShelf
             covers.forEachIndexed { index, id ->
-                val entry = library.orderedShelf.getOrNull(index)?.book
-                val visible = !privateBooks && entry != null
-                setViewVisibility(id, if (visible) View.VISIBLE else View.INVISIBLE)
-                if (entry != null && visible) {
+                val entry = volumes.getOrNull(index)?.book
+                setViewVisibility(id, if (entry != null) View.VISIBLE else View.INVISIBLE)
+                if (entry != null) {
                     setImageViewBitmap(id, thumbnail(entry))
                     setContentDescription(id, entry.title)
                     setOnClickPendingIntent(id, openReader(entry.id))
+                } else {
+                    // Launchers may reapply actions to a view holding an older snapshot.
+                    setImageViewResource(id, 0)
+                    setContentDescription(id, null)
+                    setOnClickPendingIntent(id, null)
                 }
             }
         }

@@ -16,4 +16,21 @@
     <string name="widget_goal_done">Meta atingida</string>
     <string name="widget_start_plan">Montar meu plano</string>
     <string name="widget_books_count">Livros na estante · %1$d</string>
+    <style name="ShelfWidgetBook">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_columnWeight">1</item>
+        <item name="android:layout_rowWeight">1</item>
+        <item name="android:layout_gravity">fill</item>
+        <item name="android:paddingHorizontal">5dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:scaleType">fitEnd</item>
+    </style>
+    <style name="ShelfWidgetPlank">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">5dp</item>
+        <item name="android:layout_columnSpan">3</item>
+        <item name="android:layout_gravity">fill_horizontal</item>
+        <item name="android:background">#BD875C</item>
+    </style>
 </resources>
