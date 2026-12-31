@@ -15,13 +15,14 @@
     <string name="days_custom">Ajustar cada dia</string>
     <string name="preferred_shift">Melhor turno</string>
     <string name="routine_error">Informe um valor entre 0 e 1.440.</string>
-    <string name="step">Etapa %1$d de 4</string>
+    <string name="step">Etapa %1$d de 5</string>
     <string name="history_title">Seu ponto de partida</string>
     <string name="history_prompt">Quantos livros você terminou nos últimos 12 meses?</string>
     <string name="history_text">Livros concluídos</string>
     <string name="history_hint">Se não lembrar, deixe o campo em branco. Se ainda não concluiu nenhum, informe zero.</string>
     <string name="week_total">%1$d min por semana</string>
-    <string name="forecast_help">Depois de uma sessão com progresso e duração, o app poderá estimar quantos livros cabem na sua rotina.</string>
+    <string name="review_plan">Revisar plano</string>
+    <string name="summary_title">Confira seu plano</string>
     <string name="use_plan">Usar este plano</string>
     <string name="no_days">Sua rotina está em pausa. Você pode registrar sessões mesmo assim.</string>
     <string name="goals_prompt">Por exemplo, criar o hábito de ler antes de dormir.</string>

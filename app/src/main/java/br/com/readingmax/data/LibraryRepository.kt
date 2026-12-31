@@ -31,11 +31,15 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
         )
     }
 
-    suspend fun setPlan(plan: Plan) = db.withTransaction {
+    suspend fun setPlan(plan: Plan, start: Reading? = null) = db.withTransaction {
         plan.validate()
+        require(start == null || start.bookId == plan.preferredBook)
         if (plan.preferredBook != null) {
-            val book = dao.readings().firstOrNull { it.reading.bookId == plan.preferredBook }
-            if (book?.reading?.status != ReadingStatus.READING) throw LibraryConflict(Issue.OUTDATED)
+            val current = dao.readings().firstOrNull { it.reading.bookId == plan.preferredBook }?.reading
+            if (start != null) {
+                if (current != start) throw LibraryConflict(Issue.OUTDATED)
+                dao.saveReading(ReadingRow(start.beginForPlan()))
+            } else if (current?.status != ReadingStatus.READING) throw LibraryConflict(Issue.OUTDATED)
         }
         dao.addPlan(PlanRow(plan))
     }
@@ -246,7 +250,7 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
                 else if (same != item) conflict()
             }
         }
-        if (emptyShelf) {
+        if (emptyShelf || state.plan == null) {
             merge(state.plans, backup.plans, Plan::id) { dao.addPlan(PlanRow(it)) }
             dao.savePreferences(PreferenceRow(backup.preferences))
         }

@@ -49,6 +49,36 @@ class PlannerTest {
         assertNull(library(logs = listOf(reverse)).forecast(today))
     }
 
+    @Test fun plannedPagesUseMeasuredPrintSpeedAndOnlyReadingDays() {
+        val volume = library().next!!
+        assertEquals(15..15, plan.pagesPerDay(volume, today))
+        val varied = plan.copy(minutes = listOf(10, 20, 0, 0, 0, 40, 0))
+        assertEquals(5..20, varied.pagesPerDay(volume, today))
+        assertNull(plan.copy(minutes = List(7) { 0 }).pagesPerDay(volume, today))
+        assertNull(varied.pagesPerDay(volume.copy(book = book.copy(format = Format.DIGITAL)), today))
+        assertNull(varied.pagesPerDay(volume.copy(book = book.copy(format = Format.AUDIO)), today))
+        assertNull(varied.pagesPerDay(volume.copy(sessions = emptyList()), today))
+        assertNull(varied.pagesPerDay(volume, today.plusDays(30)))
+    }
+
+    @Test fun confirmedRereadHasNoOldPaceAndKeepsPreviousSessionsInThePreview() {
+        val finished = reading.copy(status = ReadingStatus.FINISHED, finishedOn = day, rating = 5)
+        val original = library().copy(readings = listOf(finished))
+        val next = plan.copy(preferredBook = book.id)
+        val preview = original.previewPlan(next, finished)
+        assertNull(original.next)
+        assertEquals(next, preview.plan)
+        assertEquals(2, preview.readings.size)
+        assertEquals(finished, preview.byReading[reading.id])
+        assertTrue(preview.next!!.sessions.isEmpty())
+        assertNull(next.pagesPerDay(preview.next!!, today))
+        assertEquals(listOf(log), preview.sessions)
+        assertEquals(8, original.referenceHistory(today))
+        val older = original.copy(plans = listOf(plan.copy(baselineDay = day - 366)))
+        assertEquals(1, older.referenceHistory(today))
+        assertEquals(0, older.referenceHistory(today.plusYears(1)))
+    }
+
     @Test fun missingChaptersDoNotCountAsACompleteReadingTime() {
         val complete = reading.copy(status = ReadingStatus.FINISHED, finishedOn = day)
         val last = log.copy(id = newId(), start = 230, end = 240)

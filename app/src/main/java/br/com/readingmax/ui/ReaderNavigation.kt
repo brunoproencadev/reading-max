@@ -88,12 +88,14 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 TodayScreen(library, time, { open("plan") }, add, detail, ::timer, manual) { open("review/all") }
             }
             composable("plan") {
-                PlanScreen(library, today, back, edit = { open("editPlan") }) { updated ->
+                PlanScreen(library, today, back, { open("editPlan") }, add, detail, manual) { updated ->
                     model.save { setPlan(updated) }
                 }
             }
             composable("editPlan") {
-                PlanEditor(plan, today, back) { updated -> model.save(back) { setPlan(updated) } }
+                PlanEditor(library, model, today, back) { updated, start ->
+                    model.save(back) { setPlan(updated, start) }
+                }
             }
             composable("shelf") {
                 ShelfScreen(library, add, detail) { change ->
@@ -106,7 +108,7 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 ExploreScreen(library, ::catalog, detail, ::choose)
             }
             composable("catalog?query={query}") { route ->
-                CatalogScreen(library, model.catalog, route.arguments?.getString("query").orEmpty(), back, detail, ::addBook)
+                CatalogScreen(library, model.catalog, route.arguments?.getString("query").orEmpty(), back, detail, save = ::addBook)
             }
             composable("profile") {
                 ProfileScreen(library, today, { open("plan") }, { open("editPlan") }, { open("settings") }, editSession)

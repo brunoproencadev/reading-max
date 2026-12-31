@@ -19,6 +19,31 @@ private fun Volume.rate(today: LocalDate): Double? {
     return recent.sumOf { it.delta.toLong() } * 60.0 / seconds
 }
 
+/** The regular routine, excluding days off and temporary catch-up minutes. */
+fun Plan.pagesPerDay(volume: Volume, today: LocalDate): IntRange? {
+    if (volume.book.format != Format.PRINT) return null
+    val speed = volume.rate(today) ?: return null
+    val days = minutes.filter { it > 0 }
+    if (days.isEmpty()) return null
+    return floor(speed * days.min()).toInt()..floor(speed * days.max()).toInt()
+}
+
+internal fun Reading.beginForPlan(): Reading = when (status) {
+    ReadingStatus.FINISHED -> Reading(bookId = bookId, status = ReadingStatus.READING)
+    else -> copy(status = ReadingStatus.READING)
+}
+
+/** Project the same change as setPlan without altering the saved shelf or previous plan versions. */
+fun Library.previewPlan(draft: Plan, start: Reading? = null): Library {
+    val next = start?.beginForPlan()
+    val projected = when {
+        next == null -> readings
+        next.id != start.id -> listOf(next) + readings
+        else -> readings.map { if (it.id == next.id) next else it }
+    }
+    return copy(plans = listOf(draft) + plans, readings = projected)
+}
+
 fun Plan.goal(volume: Volume, today: LocalDate, secondsToday: Long): Goal {
     val minutesLeft = maxOf(0, minutesOn(today) - (secondsToday / 60).toInt())
     val rate = volume.rate(today) ?: return Goal(minutesLeft, null, null, null)
@@ -65,16 +90,18 @@ fun Library.adjustment(today: LocalDate): Adjustment? {
     return if (left == 0) Adjustment(missed, extras) else null
 }
 
+fun Library.referenceHistory(today: LocalDate): Int? {
+    val plan = plan ?: return null
+    val pastYear = today.minusYears(1).toEpochDay()
+    if (plan.baselineDay > pastYear) return plan.previousBooks
+    val days = (pastYear + 1)..today.toEpochDay()
+    return readings.count { it.finishedOn in days }
+}
+
 fun Library.forecast(today: LocalDate): Forecast? {
     val plan = plan ?: return null
     val todayIndex = today.toEpochDay()
-    val pastYear = today.minusYears(1).toEpochDay()
-    val known = readings.count { it.finishedOn?.let { day -> day in (pastYear + 1)..todayIndex } == true }
-    val history = when {
-        plan.baselineDay <= pastYear -> known
-        plan.previousBooks == null -> null
-        else -> plan.previousBooks
-    }
+    val history = referenceHistory(today)
     val available = plan.capacity(today, 365)
     if (available == 0) return Forecast(0, 0, 0, history, false)
     val totals = sessions.groupBy { it.readingId }

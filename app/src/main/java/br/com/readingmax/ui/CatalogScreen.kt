@@ -35,6 +35,7 @@ fun CatalogScreen(
     initial: String,
     back: () -> Unit,
     detail: (String) -> Unit,
+    @androidx.annotation.StringRes notice: Int? = null,
     save: (Book, Reading, BookPhoto?) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf(initial.take(200)) }
@@ -137,6 +138,7 @@ fun CatalogScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { PageHeader(stringResource(R.string.add_book), back) }
+        if (notice != null) item { Hint(stringResource(notice)) }
         approved?.let { crop ->
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {

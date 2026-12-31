@@ -39,6 +39,29 @@ class LibraryRepositoryTest {
         context.deleteDatabase(file)
     }
 
+    @Test fun explicitPlanPriorityCanResumeAndRereadButRejectsStaleSelection() = runBlocking {
+        repository.saveBook(book, reading)
+        val preferred = Plan(preferredBook = book.id)
+        assertTrue(runCatching { repository.setPlan(preferred) }.isFailure)
+        repository.setPlan(preferred, reading)
+        val started = repository.snapshot().next!!
+        assertEquals(ReadingStatus.READING, started.reading.status)
+        assertEquals(reading.id, started.reading.id)
+        repository.saveSession(session, finish = true)
+        repository.rate(reading.id, 4, "Anotação anterior")
+        val completed = repository.snapshot()
+        val previous = completed.volumes.single().reading
+        val plan = preferred.copy(id = newId())
+        assertTrue(runCatching { repository.setPlan(plan, reading) }.isFailure)
+        assertEquals(completed, repository.snapshot())
+        repository.setPlan(plan, previous)
+        val again = repository.snapshot()
+        assertEquals(previous, again.byReading[reading.id])
+        assertEquals(2, again.readings.size)
+        assertEquals(0, again.next!!.position)
+        assertEquals(plan, again.plan)
+    }
+
     @Test fun oldLibraryKeepsProgressAndLegacyArtworkNeedsConfirmation() = runBlocking {
         database.close()
         val schema = org.json.JSONObject(java.io.File(
@@ -284,6 +307,21 @@ class LibraryRepositoryTest {
         val after = repository.snapshot()
         assertEquals(listOf(books[2].id, books[0].id), after.shelf.positions)
         after.backup().validate(LocalDate.now())
+    }
+
+    @Test fun restoreDuringOnboardingKeepsTheAddedBookAndImportsTheMissingPlan() = runBlocking {
+        repository.saveBook(book, reading)
+        val imported = Book(title = "Outro exemplar")
+        val saved = Plan(previousBooks = 4)
+        val archive = Backup(1, listOf(saved), Preferences(appearance = Appearance.DARK),
+            listOf(imported), listOf(Reading(bookId = imported.id, status = ReadingStatus.READING)),
+            emptyList(), emptyList(), emptyList())
+        repository.restore(archive, emptyShelf = false)
+        val library = repository.snapshot()
+        assertEquals(saved, library.plan)
+        assertEquals(Appearance.DARK, library.preferences.appearance)
+        assertEquals(setOf(imported.id, book.id), library.byBook.keys)
+        assertEquals(reading, library.byReading[reading.id])
     }
 
     @Test fun backupRoundTripIsIdempotentAndRejectsCorruptionOrPartialConflicts() = runBlocking {

@@ -11,6 +11,7 @@
     <string name="archive_preview">Esta cópia contém %1$d livros, %2$d sessões e %3$d itens do caderno.</string>
     <string name="archive_merge">Registros idênticos serão ignorados. Se houver versões incompatíveis, a importação será cancelada. Seu plano e suas preferências atuais serão mantidos.</string>
     <string name="archive_empty">Como a estante está vazia, o plano e as preferências da cópia também serão aplicados.</string>
+    <string name="archive_no_plan">Você ainda não salvou um plano. Vamos usar o plano e as preferências da cópia e manter os livros já adicionados. Se houver um conflito, a importação será cancelada.</string>
     <string name="archive_done">Acervo importado.</string>
     <string name="archive_conflict">Há edições duplicadas ou registros com versões diferentes. A importação foi cancelada sem alterar o acervo.</string>
     <string name="archive_busy">Finalize o cronômetro antes de importar outra biblioteca.</string>

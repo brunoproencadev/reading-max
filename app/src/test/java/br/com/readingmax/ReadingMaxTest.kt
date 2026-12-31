@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.graphics.BitmapFactory
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import br.com.readingmax.domain.*
 import br.com.readingmax.data.BookPhoto
@@ -106,8 +107,15 @@ class ReadingMaxTest {
         enter("Minutos por dia", "0")
         enter("Minutos por dia", "20")
         click("Manhã")
+        await("100 min por semana")
         click("Continuar")
         enter("Livros concluídos", "0")
+        click("Revisar plano")
+        await("Leitura pela manhã")
+        await("5 dias de leitura · 2 de descanso")
+        await("20 min por dia de leitura")
+        await("Últimos 12 meses · 0 livros")
+        capture("resumo")
         click("Usar este plano")
         await("Leitura de hoje")
     }
@@ -127,9 +135,155 @@ class ReadingMaxTest {
         click("Editar plano")
         click("Continuar")
         enter("Livros concluídos", "")
+        click("Revisar plano")
+        await("Últimos 12 meses · Não informado")
         click("Salvar")
         await("100 min por semana")
         assertEquals(null, runBlocking { repository.snapshot().plan!!.previousBooks })
+    }
+
+    @Test fun firstBookCanBeChosenFromThePlanBeforeCalibrationThenMeasured() {
+        click("Montar meu plano")
+        click("Fantasia")
+        click("Continuar")
+        enter("Minutos por dia", "30")
+        click("Sáb")
+        await("180 min por semana")
+        capture("rotina")
+        val monday = compose.onNodeWithText("Seg").getUnclippedBoundsInRoot()
+        val sunday = compose.onNodeWithText("Dom").getUnclippedBoundsInRoot()
+        assertEquals(monday.top, sunday.top)
+        compose.onNodeWithText("Seg").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        click("Continuar")
+        enter("Livros concluídos", "4")
+        click("Revisar plano")
+        await("Leitura noturna")
+        await("6 dias de leitura · 1 de descanso")
+        await("Últimos 12 meses · 4 livros")
+        click("Escolher primeiro livro")
+        await("Escanear livro")
+        tab("Escanear livro")
+        await("Fotografar")
+        icon("Voltar")
+        enter("Título, autor ou ISBN", "O Hobbit")
+        tab("Cadastrar manualmente")
+        enter("Autor ou autora", "J.R.R. Tolkien")
+        enter("Total de páginas", "336")
+        click("Salvar")
+        await("O Hobbit")
+        compose.activityRule.scenario.recreate()
+        await("O Hobbit")
+        await("180 min por semana")
+        await("Últimos 12 meses · 4 livros")
+        assertEquals(null, runBlocking { repository.snapshot().plan })
+        compose.onAllNodesWithText("Confiança", substring = true).assertCountEquals(0)
+        click("Usar este plano")
+        await("Leitura de hoje")
+        val state = runBlocking { repository.snapshot() }
+        assertEquals(state.books.single().id, state.plan!!.preferredBook)
+        assertEquals("Fantasia", state.plan!!.genres)
+        assertEquals(null, state.forecast(java.time.LocalDate.now()))
+        runBlocking { repository.setPhoto(state.books.single(), Face.FRONT, sampleCover("hobbit-print.jpg", 1)) }
+        click("Meu plano")
+        click("Registrar primeira sessão")
+        enter("Minutos", "20")
+        enter("Página final", "10")
+        click("Salvar sessão")
+        await("Cerca de 15 páginas por dia de leitura")
+        val measured = runBlocking { repository.snapshot() }.forecast(java.time.LocalDate.now())!!
+        await("De ${measured.low} a ${measured.high} livros")
+        compose.onNodeWithText("Confiança inicial", substring = true).assertExists()
+        capture("plano-medido")
+        click("Editar plano")
+        enter("Minutos por dia", "40")
+        click("Continuar")
+        click("Revisar plano")
+        await("Cerca de 20 páginas por dia de leitura")
+        await("240 min por semana")
+        val beforeSave = runBlocking { repository.snapshot() }
+        assertEquals(180, beforeSave.plan!!.minutes.sum())
+        val draft = beforeSave.plan!!.copy(minutes = listOf(40, 40, 40, 40, 40, 40, 0))
+        val estimate = beforeSave.copy(plans = listOf(draft) + beforeSave.plans).forecast(java.time.LocalDate.now())!!
+        await("De ${estimate.low} a ${estimate.high} livros")
+        click("Salvar")
+        await("240 min por semana")
+        assertEquals(estimate, runBlocking { repository.snapshot() }.forecast(java.time.LocalDate.now()))
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "pt-rBR-w360dp-h740dp-xhdpi")
+    fun aPausedRoutineAndLargeTypeKeepRestDaysAndNoInventedForecast() {
+        click("Montar meu plano")
+        click("Continuar")
+        enter("Minutos por dia", "0")
+        click("Tarde")
+        await("7 dias de descanso")
+        click("Continuar")
+        click("Revisar plano")
+        await("Leitura à tarde")
+        RuntimeEnvironment.setFontScale(2f)
+        compose.activityRule.scenario.recreate()
+        await("0 min por semana")
+        capture("resumo-ampliado")
+        val brand = compose.onNodeWithText("Reading Max").getUnclippedBoundsInRoot()
+        val stage = compose.onNodeWithText("Etapa 5 de 5").getUnclippedBoundsInRoot()
+        org.junit.Assert.assertTrue(brand.right + 8.dp <= stage.left || brand.bottom <= stage.top)
+        compose.onNodeWithText("Dom · Dia livre", substring = true).assertExists()
+        compose.onNodeWithText("De 0 a 0 livros").assertDoesNotExist()
+        click("Usar este plano")
+        await("Leitura de hoje")
+        val plan = runBlocking { repository.snapshot().plan!! }
+        assertEquals(Shift.AFTERNOON, plan.shift)
+        assertEquals(List(7) { 0 }, plan.minutes)
+        assertEquals(null, plan.previousBooks)
+    }
+
+    @Test fun aDifferentTimeForEachDaySurvivesReviewAndCancelledChanges() {
+        val routine = Plan(minutes = listOf(10, 0, 30, 0, 30, 10, 0))
+        runBlocking { repository.setPlan(routine) }
+        click("Meu plano")
+        await("80 min por semana")
+        click("Editar plano")
+        enter("seg.", "20")
+        await("90 min por semana")
+        click("Continuar")
+        click("Revisar plano")
+        await("De 10 a 30 min por dia de leitura")
+        await("4 dias de leitura · 3 de descanso")
+        await("Qua, Sex · 30 min")
+        capture("resumo-variado")
+        click("Cancelar")
+        await("80 min por semana")
+        assertEquals(routine, runBlocking { repository.snapshot().plan })
+    }
+
+    @Test fun shelfChoiceOnlyChangesTheReadingStatusWhenThePlanIsConfirmed() {
+        seedBooks()
+        val book = Book(title = "Dom Casmurro", length = 226, author = "Machado de Assis")
+        runBlocking {
+            repository.saveBook(book, Reading(bookId = book.id, status = ReadingStatus.WISHLIST),
+                BookPhoto(Face.FRONT, sampleCover("cover-fixture.jpg")))
+        }
+        click("Meu plano")
+        click("Editar plano")
+        click("Continuar")
+        click("Revisar plano")
+        click("Trocar livro")
+        await("Dom Casmurro")
+        tab("Dom Casmurro")
+        await("Dom Casmurro")
+        await("Ao salvar, este livro passará para Lendo.")
+        compose.activityRule.scenario.recreate()
+        await("Dom Casmurro")
+        capture("resumo-livro")
+        val old = runBlocking { repository.snapshot() }
+        assertEquals(null, old.plan!!.preferredBook)
+        assertEquals(ReadingStatus.WISHLIST, old.volumes.single { it.book.id == book.id }.reading.status)
+        click("Salvar")
+        await("Registrar primeira sessão")
+        val current = runBlocking { repository.snapshot() }
+        assertEquals(book.id, current.next!!.book.id)
+        assertEquals(ReadingStatus.READING, current.next!!.reading.status)
+        assertEquals(2, current.readings.size)
     }
 
     @Test fun firstPlanToCompletedBookAndStoryWorksOffline() {

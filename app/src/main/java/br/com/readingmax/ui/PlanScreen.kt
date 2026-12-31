@@ -1,17 +1,12 @@
 package br.com.readingmax.ui
 
-import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
 import br.com.readingmax.domain.*
@@ -23,6 +18,9 @@ fun PlanScreen(
     today: LocalDate,
     back: () -> Unit,
     edit: () -> Unit,
+    add: () -> Unit,
+    detail: (String) -> Unit,
+    manual: (String) -> Unit,
     save: (Plan) -> Unit,
 ) {
     val plan = requireNotNull(library.plan)
@@ -31,11 +29,26 @@ fun PlanScreen(
     var preview by rememberSaveable(plan.id) { mutableStateOf(false) }
     val adjusted = adjustment?.let { plan.copy(since = today.toEpochDay(), catchUp = it.extras) }
     val displayed = if (preview && adjusted != null) adjusted else plan
+    val summary = remember(library, displayed) {
+        if (displayed == plan) library else library.previewPlan(displayed)
+    }
     Page {
         PageHeader(stringResource(R.string.plan), back) { ActionIcon(R.drawable.ic_edit, R.string.edit_plan, edit) }
         if (plan.objective.isNotBlank()) Text(plan.objective, style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.week_total, plan.minutes.sum()), style = MaterialTheme.typography.headlineMedium)
-        Hint(stringResource(R.string.plan_shift, stringResource(plan.shift.label)))
+        RoutineOverview(displayed, today)
+        val next = summary.next
+        Section(stringResource(R.string.plan_next_book))
+        if (next == null) {
+            Secondary(R.string.add_book, add)
+        } else {
+            BookLine(next.book, next) { detail(next.book.id) }
+            ReadingPace(summary, next, today)
+            if (next.sessions.isEmpty() && library.active == null) {
+                Secondary(R.string.plan_first_log) { manual(next.reading.id) }
+            }
+        }
+        HorizontalDivider()
+        ForecastBlock(summary, today)
         if (adjustment != null && adjusted != null) {
             Surface(shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -73,24 +86,6 @@ fun PlanScreen(
             }
         }
         HorizontalDivider()
-        ForecastBlock(library, today)
         Hint(stringResource(R.string.forecast_rules))
     }
-}
-
-@Composable
-fun ForecastBlock(library: Library, today: LocalDate) {
-    val plan = requireNotNull(library.plan)
-    val forecast = remember(library, today) { library.forecast(today) }
-    Section(stringResource(R.string.forecast))
-    when {
-        plan.minutes.sum() == 0 -> Text(stringResource(R.string.no_days))
-        forecast == null -> Hint(stringResource(R.string.forecast_unknown))
-        else -> {
-            Text(stringResource(R.string.forecast_value, forecast.low, forecast.high),
-                style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-            Hint(stringResource(if (forecast.measured) R.string.forecast_base else R.string.forecast_initial, forecast.center))
-        }
-    }
-    (forecast?.previous ?: plan.previousBooks)?.let { Hint(stringResource(R.string.forecast_history, it)) }
 }
