@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import br.com.readingmax.domain.*
+import br.com.readingmax.data.BookPhoto
+import br.com.readingmax.data.Face
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -224,6 +226,74 @@ class ReadingMaxTest {
         assertEquals(4, library.readings.last().rating)
         assertEquals("Um bom final.", library.readings.last().review)
         assertEquals(0, library.current.single().position)
+    }
+
+    @Test fun shelfAndDetailUseTheSamePhotoAndLetTheReaderInspectTheFront() {
+        seedBooks(0)
+        val examples = listOf(
+            Triple("O Leão, a Feiticeira e o Guarda-roupa", "C. S. Lewis", "narnia-publisher.jpg"),
+            Triple("O Hobbit", "J.R.R. Tolkien", "hobbit-print.jpg"),
+            Triple("Dom Casmurro", "Machado de Assis", "cover-fixture.jpg"),
+            Triple("O Hobbit", "J.R.R. Tolkien", "hobbit-cover.jpg"),
+        )
+        runBlocking {
+            for (i in 8 downTo 0) {
+                val (title, author, file) = examples[i % 4]
+                val book = Book(title = title, author = author, length = listOf(208, 336, 256, 320)[i % 4])
+                val image = sampleCover(file, i)
+                repository.saveBook(book, Reading(bookId = book.id, status = ReadingStatus.READING),
+                    BookPhoto(Face.FRONT, image))
+                if (i % 4 == 0) sampleSpine()?.let {
+                    repository.setPhoto(repository.snapshot().byBook.getValue(book.id), Face.SPINE, it)
+                }
+            }
+        }
+        tab("Estante")
+        await("9 na estante")
+        compose.waitForIdle()
+        capture("estante-fotos")
+        compose.onAllNodesWithContentDescription("O Leão", substring = true).onFirst().performClick()
+        await("Capa · Minha foto")
+        capture("livro-3d")
+        icon("Ver capa de frente")
+        compose.onNodeWithContentDescription("Ver em 3D").assertExists()
+        capture("livro-frente")
+        icon("Voltar")
+        click("Mista")
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasText("Mista") and (isSelected() or isOn())).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(ShelfView.MIXED, runBlocking { repository.snapshot().shelf.view })
+        compose.waitForIdle()
+        capture("estante-mista")
+        click("Lista")
+        await("Dom Casmurro")
+        assertEquals(9, runBlocking { repository.snapshot().books.size })
+    }
+
+    @Test fun aLargeLibraryCanScrollToAnotherBookAndOpenItFromTheAccessibleList() {
+        val books = (1..132).map { i -> Book(title = "Volume $i", addedAt = i.toLong()) }
+        val readings = books.mapIndexed { i, book ->
+            Reading(bookId = book.id, status = ReadingStatus.READING, startedAt = i.toLong())
+        }
+        runBlocking {
+            repository.restore(br.com.readingmax.data.Backup(1, listOf(Plan()), Preferences(),
+                books, readings, emptyList(), emptyList(), emptyList()), emptyShelf = true)
+        }
+        tab("Estante")
+        await("132 na estante")
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(44)
+        compose.onNodeWithContentDescription("Volume 1,", substring = true).assertExists()
+        list.performScrollToIndex(0)
+        click("Lista")
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasText("Lista") and (isSelected() or isOn())).fetchSemanticsNodes().isNotEmpty()
+        }
+        list.performScrollToIndex(133)
+        tab("Volume 1")
+        await("Seu progresso")
+        compose.onNodeWithText("Volume 1").assertExists()
     }
 
     @Test fun switchShelfModeAndFindByAccentFreeTitle() {
@@ -472,6 +542,9 @@ class ReadingMaxTest {
         tab("Estante")
         await("6 na estante")
         capture("android-8")
+        val firstTab = compose.onNodeWithText("Capas").getUnclippedBoundsInRoot()
+        val lastTab = compose.onNodeWithText("Lista").getUnclippedBoundsInRoot()
+        assertEquals(firstTab.top, lastTab.top)
         val icon = compose.activity.getDrawable(R.mipmap.ic_launcher)!!
         val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
         icon.setBounds(0, 0, 512, 512)

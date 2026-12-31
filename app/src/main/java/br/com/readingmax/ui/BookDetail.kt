@@ -87,17 +87,25 @@ fun BookDetail(
                 }
             }
             val art = rememberArtwork(book, 960)
-            BookCover(book, Modifier.width(148.dp).align(Alignment.CenterHorizontally), art)
-            Text(book.title, style = MaterialTheme.typography.headlineLarge)
+            InspectBook(book, art)
             val credits = book.withPublisherCredits()
-            Text(credits.author.ifBlank { stringResource(R.string.unknown_author) }, style = MaterialTheme.typography.titleMedium)
-            EditionCredits(credits)
-            Hint(listOf(stringResource(book.format.label), book.genre, book.publisher, book.year?.toString().orEmpty(),
-                book.language).filter(String::isNotBlank).joinToString(" · "))
-            if (book.isbn.isNotEmpty()) Hint(stringResource(R.string.named_field, stringResource(R.string.isbn), book.isbn))
-            if (book.source.isNotEmpty()) Hint(stringResource(R.string.edition_source, book.source))
-            CoverSource(art)
-            Secondary(if (art != null && art.front == null) R.string.add_cover else R.string.artwork, artwork)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(book.title, style = MaterialTheme.typography.headlineLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(credits.author.ifBlank { stringResource(R.string.unknown_author) }, style = MaterialTheme.typography.titleMedium)
+                EditionCredits(credits)
+                Hint(listOf(stringResource(book.format.label), book.genre, book.publisher, book.year?.toString().orEmpty(),
+                    book.language).filter(String::isNotBlank).joinToString(" · "))
+                if (book.isbn.isNotEmpty()) Hint(stringResource(R.string.named_field, stringResource(R.string.isbn), book.isbn))
+                if (book.source.isNotEmpty()) Hint(stringResource(R.string.edition_source, book.source))
+                CoverSource(art)
+                TextButton(onClick = artwork) {
+                    Icon(painterResource(R.drawable.ic_photo), null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (art != null && art.front == null) R.string.add_cover else R.string.artwork))
+                }
+            }
+            HorizontalDivider()
             if (finished) {
                 reading.finishedOn?.let { Text(stringResource(R.string.completed_date, LocalDate.ofEpochDay(it).label())) }
                 Review(reading, { story(reading.id) }) { stars, note -> model.save { rate(reading.id, stars, note) } }

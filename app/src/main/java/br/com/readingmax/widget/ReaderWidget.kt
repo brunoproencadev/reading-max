@@ -14,7 +14,7 @@ import br.com.readingmax.MainActivity
 import br.com.readingmax.R
 import br.com.readingmax.ReadingApplication
 import br.com.readingmax.domain.*
-import br.com.readingmax.ui.catalogCover
+import br.com.readingmax.data.loadArtwork
 import br.com.readingmax.ui.drawJacket
 import br.com.readingmax.ui.positionText
 import java.time.LocalDate
@@ -53,8 +53,12 @@ internal fun Context.openReader(target: String): PendingIntent {
 }
 
 private suspend fun Context.thumbnail(book: Book): Bitmap {
-    val cached = catalogCover(book, 144, offline = true)
-    if (cached != null) return Bitmap.createScaledBitmap(cached, 144, 216, true)
+    val cached = loadArtwork(book, 216, offline = true, includeSpine = false).front
+    if (cached != null) {
+        val scale = minOf(144f / cached.width, 216f / cached.height)
+        return Bitmap.createScaledBitmap(cached, (cached.width * scale).toInt().coerceAtLeast(1),
+            (cached.height * scale).toInt().coerceAtLeast(1), true)
+    }
     val bitmap = Bitmap.createBitmap(144, 216, Bitmap.Config.ARGB_8888)
     Canvas(bitmap).apply {
         scale(.36f, .36f)

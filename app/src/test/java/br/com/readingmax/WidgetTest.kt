@@ -7,6 +7,9 @@ import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import br.com.readingmax.domain.*
+import br.com.readingmax.data.BookPhoto
+import br.com.readingmax.data.Face
+import br.com.readingmax.data.PhotoFiles
 import br.com.readingmax.ui.writePng
 import br.com.readingmax.widget.widgetViews
 import java.io.File
@@ -46,6 +49,19 @@ class WidgetTest {
         val file = File("build/preview/widget-$name.png")
         file.parentFile!!.mkdirs()
         image.writePng(file.outputStream())
+    }
+
+    @Test fun offlineThumbnailKeepsTheActualCoverProportions() {
+        val cover = Bitmap.createBitmap(320, 640, Bitmap.Config.ARGB_8888)
+        cover.eraseColor(android.graphics.Color.BLUE)
+        val key = PhotoFiles(app).write(BookPhoto(Face.FRONT, cover))
+        val data = library.copy(books = books.map { it.copy(frontPhoto = key) })
+        val widget = render(R.layout.widget_book, data = data)
+        val image = widget.findViewById<android.widget.ImageView>(R.id.widget_cover)
+        val scaled = (image.drawable as android.graphics.drawable.BitmapDrawable).bitmap
+        assertEquals(108, scaled.width)
+        assertEquals(216, scaled.height)
+        assertTrue(android.graphics.Color.blue(scaled.getPixel(54, 120)) > 240)
     }
 
     @Test fun goalAndPrivateLibraryUseTheSameSnapshot() {

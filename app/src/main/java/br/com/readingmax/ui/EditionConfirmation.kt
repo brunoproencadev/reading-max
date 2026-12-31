@@ -42,7 +42,7 @@ internal fun EditionConfirmation(
         PageHeader(stringResource(R.string.catalog_pick), back)
         val artwork = if (photo?.face == Face.FRONT) Artwork(photo.image, origin = CoverOrigin.PHOTO)
             else rememberArtwork(book, 960)?.copy(spine = photo?.image)
-        BookCover(book, Modifier.width(148.dp).align(Alignment.CenterHorizontally), artwork)
+        InspectBook(book, artwork)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(book.title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)

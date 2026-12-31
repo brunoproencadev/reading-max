@@ -15,8 +15,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -33,24 +38,10 @@ import br.com.readingmax.domain.Volume
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import br.com.readingmax.data.Artwork
+import br.com.readingmax.data.withPublisherCredits
 
 // A simple paper label identifies books that have no confirmed cover.
 private data class Cloth(val base: Int, val ink: Int, val accent: Int)
-private val linen = 0xFFFFF1CE.toInt()
-private val inks = listOf(
-    Cloth(0xFF234347.toInt(), linen, 0xFFE49954.toInt()),
-    Cloth(0xFF9A3927.toInt(), linen, 0xFFE1BC7B.toInt()),
-    Cloth(0xFFDFB85F.toInt(), 0xFF2A2928.toInt(), 0xFF95442A.toInt()),
-    Cloth(0xFF22446B.toInt(), linen, 0xFF90BECA.toInt()),
-    Cloth(0xFF473150.toInt(), linen, 0xFFECA690.toInt()),
-    Cloth(0xFFEEDCBC.toInt(), 0xFF332822.toInt(), 0xFFA64D33.toInt()),
-    Cloth(0xFF752B42.toInt(), linen, 0xFFED8C6B.toInt()),
-    Cloth(0xFF315840.toInt(), linen, 0xFFABBA7C.toInt()),
-    Cloth(0xFF252124.toInt(), linen, 0xFFA78C65.toInt()),
-)
-
-private val Book.seed get() = title.hashCode() and Int.MAX_VALUE
-
 private fun Canvas.rule(y: Float, color: Int, width: Float, inset: Float) {
     drawRect(inset, y, width - inset, y + 2f, Paint().apply { this.color = color })
 }
@@ -113,41 +104,37 @@ fun BookCover(book: Book, modifier: Modifier = Modifier, art: Artwork? = remembe
 }
 
 @Composable
-fun Spine(book: Book) {
+internal fun InspectBook(book: Book, art: Artwork?) {
+    var straight by rememberSaveable(book.id) { mutableStateOf(false) }
+    val tilt by animateFloatAsState(if (straight) 0f else 1f, tween(290), label = "bookAngle")
     val context = LocalContext.current
-    val font = remember(context) { context.resources.getFont(R.font.lora) }
-    val cloth = inks[book.seed % inks.size]
-    val width = (30 + (book.length?.div(35) ?: (book.seed % 14)).coerceIn(0, 15)).dp
-    val height = (154 + (book.seed / 100) % 29).dp
-    Canvas(Modifier.width(width).height(height).shadow(3.dp, RoundedCornerShape(2.dp))) {
-        val w = size.width
-        val h = size.height
-        with(drawContext.canvas.nativeCanvas) {
-            save()
-            scale(w / 140f, h / 680f)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            drawRect(0f, 0f, 140f, 680f, paint.apply { color = cloth.base })
-            for (y in listOf(18f, 26f, 602f, 650f, 658f)) rule(y, cloth.accent, 140f, 9f)
-            paint.shader = LinearGradient(0f, 0f, 140f, 0f,
-                intArrayOf(0x77000000, 0x25FFFFFF, 0x00FFFFFF, 0x15000000, 0x88000000.toInt()),
-                floatArrayOf(0f, .18f, .38f, .84f, 1f), Shader.TileMode.CLAMP)
-            drawRect(0f, 0f, 140f, 680f, paint)
-            paint.shader = null
-            paint.color = cloth.accent
-            drawCircle(70f, 626f, 12f, paint)
-            restore()
-            save()
-            translate(w / 2f, h * .072f)
-            rotate(90f)
-            val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = font
-                color = cloth.ink
-                textSize = 14.dp.toPx()
-            }
-            val title = TextUtils.ellipsize(book.title, text, h * .78f, TextUtils.TruncateAt.END)
-            drawText(title.toString(), 0f, -(text.ascent() + text.descent()) / 2, text)
-            restore()
+    val fonts = remember(context) { BookFonts(context) }
+    val action = stringResource(if (straight) R.string.view_3d else R.string.view_front)
+    Box(Modifier.fillMaxWidth().height(282.dp)
+        .semantics { contentDescription = action }
+        .clickable(role = Role.Button, onClickLabel = action) { straight = !straight }) {
+        Canvas(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 12.dp)) {
+            drawContext.canvas.nativeCanvas.drawVolume(book, art ?: Artwork(),
+                android.graphics.RectF(0f, 0f, size.width, size.height), BookPose.HERO, fonts, tilt)
         }
+        Icon(painterResource(if (straight) R.drawable.ic_orbit else R.drawable.ic_book_front), null,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(23.dp),
+            tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+internal fun ShelfBook(book: Book, spine: Boolean, modifier: Modifier) {
+    val art = rememberArtwork(book, 540)
+    val context = LocalContext.current
+    val fonts = remember(context) { BookFonts(context) }
+    val pose = if (spine) BookPose.SPINE else BookPose.COVER
+    Canvas(modifier) {
+        val inset = (if (spine) 1f else 5f).dp.toPx()
+        val h = size.height
+        val trim = (book.title.hashCode().ushr(1) % 11) / 100f
+        val bounds = android.graphics.RectF(inset, h * trim, size.width - inset, h)
+        if (!bounds.isEmpty) drawContext.canvas.nativeCanvas.drawVolume(book, art ?: Artwork(), bounds, pose, fonts)
     }
 }
 
@@ -162,7 +149,7 @@ fun BookLine(book: Book, volume: Volume? = null, onClick: (() -> Unit)? = null) 
         BookCover(book, Modifier.width(72.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(book.title, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-            Hint(book.author.ifBlank { stringResource(R.string.unknown_author) })
+            Hint(book.withPublisherCredits().author.ifBlank { stringResource(R.string.unknown_author) })
             if (volume?.reading?.status == ReadingStatus.FINISHED) {
                 val rating = volume.reading.rating
                 Text(if (rating == null) stringResource(R.string.finished) else

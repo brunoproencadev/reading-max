@@ -5,7 +5,7 @@ import java.util.Collections
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
-enum class ShelfView { COVERS, SPINES, LIST }
+enum class ShelfView { COVERS, MIXED, SPINES, LIST }
 enum class ShelfOrder { RECENT, ADDED, TITLE, AUTHOR, MANUAL }
 enum class ShelfTheme { WALNUT, OAK, NIGHT }
 

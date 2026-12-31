@@ -41,6 +41,9 @@
     <string name="empty_library">Sua estante começa com o primeiro livro.</string>
     <string name="empty_hint">Cadastre uma leitura atual ou guarde um título para ler depois.</string>
     <string name="covers">Capas</string>
+    <string name="mixed">Mista</string>
+    <string name="view_front">Ver capa de frente</string>
+    <string name="view_3d">Ver em 3D</string>
     <string name="spines">Lombadas</string>
     <string name="as_list">Lista</string>
     <string name="sort_by">Ordenar por</string>

@@ -40,6 +40,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.room.runtime)
     implementation(libs.coil)
+    implementation(libs.exif)
     implementation(libs.okhttp)
     implementation(libs.mlkit.barcode)
     implementation(libs.mlkit.text)

@@ -17,7 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,7 +51,8 @@ internal fun PhotoCrop(source: Bitmap, initialFace: Face?, back: () -> Unit, use
     val invalid = bounds.width * image.width < 16 || bounds.height * image.height < 32
     val previous = { if (preview != null) preview = null else back() }
     BackHandler { previous() }
-    val height = (LocalConfiguration.current.screenHeightDp * .43f).coerceIn(210f, 470f).dp
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val height = with(LocalDensity.current) { (windowHeight.toDp() * .43f).coerceIn(210.dp, 470.dp) }
     Page {
         PageHeader(stringResource(R.string.art_crop), previous)
         if (initialFace == null) FaceChoice(face) { face = it }
