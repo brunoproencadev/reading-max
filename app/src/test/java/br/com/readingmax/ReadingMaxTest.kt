@@ -598,6 +598,82 @@ class ReadingMaxTest {
         assertEquals(9, runBlocking { repository.snapshot().books.size })
     }
 
+    @Test fun historicalCoversReachBothShelfThemesTheBookAndTheExportedStory() {
+        val editions = publicEditions()
+        val first = editions.first().book
+        val today = java.time.LocalDate.now().toEpochDay()
+        val reading = Reading(bookId = first.id, status = ReadingStatus.READING)
+        runBlocking {
+            for (edition in editions) {
+                val attempt = if (edition.book == first) reading
+                    else Reading(bookId = edition.book.id, status = ReadingStatus.WISHLIST)
+                repository.saveBook(edition.book, attempt, edition.photo())
+            }
+            repository.saveSession(Session(readingId = reading.id, day = today, start = 0, end = 9, seconds = 900), false)
+            repository.updatePreferences {
+                copy(appearance = Appearance.LIGHT, shelf = ShelfSettings(order = ShelfOrder.ADDED, theme = ShelfTheme.OAK))
+            }
+            repository.setPlan(Plan(minutes = List(7) { 30 }, previousBooks = 6))
+        }
+        await(first.title)
+        click(first.title)
+        await("Capa · Minha foto")
+        capture("guia-livro")
+        icon("Voltar")
+        await("Leitura de hoje")
+        capture("guia-hoje")
+        tab("Estante")
+        await("6 na estante")
+        fun loaded() {
+            val photos = compose.onAllNodes(hasStateDescription("Capa · Minha foto"), useUnmergedTree = true)
+            compose.waitUntil(6000) { photos.fetchSemanticsNodes().size == 5 }
+            compose.onAllNodes(hasStateDescription("Sem capa confirmada"), useUnmergedTree = true).assertCountEquals(1)
+            compose.waitForIdle()
+        }
+        loaded()
+        capture("guia-estante")
+        click("Mista")
+        compose.waitUntil(5000) { compose.onAllNodes(hasText("Mista") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        loaded()
+        capture("guia-mista")
+        runBlocking {
+            repository.updatePreferences {
+                copy(appearance = Appearance.DARK, shelf = shelf!!.copy(theme = ShelfTheme.NIGHT, view = ShelfView.COVERS))
+            }
+        }
+        compose.waitUntil(5000) { compose.onAllNodes(hasText("Capas") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        loaded()
+        capture("guia-noturna")
+        compose.onNodeWithContentDescription(first.title, substring = true).performClick()
+        await("Capa · Minha foto")
+        capture("guia-livro-noturno")
+        runBlocking {
+            repository.saveSession(Session(readingId = reading.id, day = today, start = 9, end = 143, seconds = 9600), true)
+            repository.rate(reading.id, 5, "Comentário privado")
+            repository.updatePreferences { copy(appearance = Appearance.LIGHT) }
+        }
+        click("Criar Story")
+        await("Salvar imagem")
+        compose.onNodeWithText("Frase de abertura").assertIsOff()
+        compose.onNodeWithText("Comentário privado").assertDoesNotExist()
+        capture("guia-story-previa")
+        click("Salvar imagem")
+        val activity = shadowOf(compose.activity)
+        compose.waitUntil(5000) { activity.peekNextStartedActivityForResult() != null }
+        val picker = activity.nextStartedActivityForResult
+        val target = File("build/preview/guia-story.png").absoluteFile
+        compose.runOnIdle {
+            compose.activity.activityResultRegistry.dispatchResult(
+                picker.requestCode, Activity.RESULT_OK, Intent().setData(Uri.fromFile(target)))
+        }
+        await("Imagem salva.")
+        val exported = BitmapFactory.decodeFile(target.path)
+        val book = runBlocking { repository.snapshot().byBook.getValue(first.id) }
+        val art = runBlocking { compose.activity.loadArtwork(book, 1536, offline = true) }
+        val expected = compose.activity.renderStory(book, art.front, StoryOptions(true, true, true, 5, "", ""))
+        assertEquals(true, exported.sameAs(expected))
+    }
+
     @Test fun aLargeLibraryCanScrollToAnotherBookAndOpenItFromTheAccessibleList() {
         val books = (1..132).map { i -> Book(title = "Volume $i", addedAt = i.toLong()) }
         val readings = books.mapIndexed { i, book ->

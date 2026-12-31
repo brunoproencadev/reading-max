@@ -137,6 +137,24 @@ class WidgetTest {
         assertTrue(android.graphics.Color.blue(scaled.getPixel(54, 120)) > 240)
     }
 
+    @Test fun publicEditionsUseTheSameOfflineImagesOnTheLauncher() {
+        val files = PhotoFiles(app)
+        val editions = publicEditions().map { it.book.copy(frontPhoto = it.photo()?.let(files::write)) }
+        val snapshot = library.copy(books = editions, readings = attempts.mapIndexed { index, attempt ->
+            attempt.copy(bookId = editions[index].id)
+        }, preferences = Preferences(shelf = ShelfSettings(order = ShelfOrder.ADDED)))
+        val book = render(R.layout.widget_book, data = snapshot)
+        val shelf = render(R.layout.widget_shelf, data = snapshot)
+        assertEquals(editions.first().title, book.findViewById<TextView>(R.id.widget_label).text)
+        slots.forEachIndexed { index, id ->
+            val slot = shelf.findViewById<ImageView>(id)
+            assertEquals(editions[index].title, slot.contentDescription)
+            assertNotNull(slot.drawable)
+        }
+        book.preview("guia-livro", 640, 256)
+        shelf.preview("guia-estante", 640, 600)
+    }
+
     @Test fun goalAndPrivateLibraryUseTheSameSnapshot() {
         val goal = render(R.layout.widget_goal)
         val current = render(R.layout.widget_book)
