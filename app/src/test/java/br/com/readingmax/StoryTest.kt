@@ -74,7 +74,7 @@ class StoryTest {
                 Color.red(pixel) > 205 && Color.green(pixel) < 65 && Color.blue(pixel) < 65
             }
             assertTrue(topAt(360) - topAt(720) > 16)
-            assertTrue(topAt(720) >= 200)
+            assertTrue("Top margin is less than 250px", topAt(720) >= 250)
             assertTrue(topAt(720) < 420)
             assertFalse(draft.opening)
             val withHeading = app.renderStory(book, jacket, draft.copy(opening = true))
@@ -108,9 +108,13 @@ class StoryTest {
             Bitmap.createScaledBitmap(card, 405, 720, true).writePng(File("build/preview/$name-small.png").outputStream())
             assertTrue(card.sameAs(BitmapFactory.decodeFile(file.path)))
             // The first/last rows are background, without lines, frames, or text.
-            for (y in listOf(75, 155, 1740, 1820)) for (x in 10 until 1080 step 10) {
+            for (y in listOf(75, 155, 220, 240, 1651, 1657, 1740, 1820)) for (x in 10 until 1080 step 10) {
                 assertTrue("Intrusion on row $y of $name",
                     kotlin.math.abs(Color.green(card.getPixel(x, y)) - Color.green(card.getPixel(x - 10, y))) < 8)
+            }
+            for (x in listOf(84, 90, 95, 985, 990, 996)) for (y in 255..1650 step 5) {
+                assertTrue("Intrusion on column $x of $name",
+                    kotlin.math.abs(Color.green(card.getPixel(x, y)) - Color.green(card.getPixel(x, y - 5))) < 8)
             }
         }
     }

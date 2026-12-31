@@ -24,13 +24,14 @@ data class StoryOptions(
     val opening: Boolean = false,
 )
 
-private const val SAFE_TOP = 212f
-private const val CONTENT_BOTTOM = 1558f
+// design/tokens.json reserves x=96..984 and y=250..1650, including the signature.
+private const val SAFE_TOP = 250f
+private const val CONTENT_BOTTOM = 1550f
 private const val CENTER = 540f
 
 private fun textBlock(
     text: String, type: Typeface, color: Int, weight: Int, size: Int, lines: Int,
-    minimum: Int = size, width: Int = 902, tracking: Float = 0f,
+    minimum: Int = size, width: Int = 880, tracking: Float = 0f,
 ): StaticLayout {
     val value = text.trim().replace(Regex("\\s+"), " ")
     var current = size
@@ -148,8 +149,8 @@ fun Context.renderStory(book: Book, jacket: Bitmap?, options: StoryOptions, spin
     val x = (CENTER - (brand.measureText(name) + 58f) / 2).toInt()
     val mark = requireNotNull(ContextCompat.getDrawable(this, R.drawable.ic_book)).mutate()
     mark.setTint(brand.color)
-    mark.setBounds(x, 1622, x + 44, 1666)
+    mark.setBounds(x, 1598, x + 44, 1642)
     mark.draw(canvas)
-    canvas.drawText(name, x + 58f, 1656f, brand)
+    canvas.drawText(name, x + 58f, 1632f, brand)
     return bitmap
 }
