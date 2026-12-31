@@ -33,7 +33,6 @@ fun PlanEditor(
     today: LocalDate,
     back: () -> Unit,
     restore: @Composable () -> Unit = {},
-    save: (Plan, Reading?) -> Unit,
 ) {
     val existing = library.plan
     val initial = remember { existing ?: Plan(since = today.toEpochDay()) }
@@ -84,6 +83,8 @@ fun PlanEditor(
     } else null
     val start = library.volumes.firstOrNull { it.book.id == preferred }?.reading
         ?.takeUnless { it.status == ReadingStatus.READING }
+    val preview = remember(library, draft, start) { draft?.let { library.previewPlan(it, start) } }
+    val validBook = preferred == null || preferred in library.byBook
 
     fun previous() {
         if (step > 0) step-- else back()
@@ -194,8 +195,7 @@ fun PlanEditor(
                     Field(history, R.string.history_text, number = true, max = 4) { history = it }
                     Hint(stringResource(R.string.history_hint))
                 }
-                4 -> if (draft != null) {
-                    val preview = remember(library, draft, start) { library.previewPlan(draft, start) }
+                4 -> if (draft != null && preview != null) {
                     val volume = preview.current.firstOrNull { it.book.id == preferred } ?: preview.next
                     Text(stringResource(R.string.summary_title), style = MaterialTheme.typography.headlineLarge)
                     RoutineOverview(draft, today)
@@ -232,12 +232,20 @@ fun PlanEditor(
                 },
                 enabled = when (step) {
                     2 -> valid
-                    4 -> draft != null && !model.saving && (preferred == null || preferred in library.byBook)
+                    4 -> draft != null && !model.saving && validBook
                     else -> true
                 },
             ) {
                 if (step < 4) step++
-                else if (draft != null) save(draft.copy(id = newId()), start)
+                else if (draft != null) model.confirmPlan(draft.copy(id = newId()), start)
+            }
+            if (draft != null && preview != null && validBook) {
+                preview.paceLogLabel(today)?.let { label ->
+                    Secondary(label) {
+                        model.confirmPlan(draft.copy(id = newId()), start, requireNotNull(preview.next).book.id)
+                    }
+                    Hint(stringResource(R.string.plan_log_saves))
+                }
             }
             if (step == 0 && existing == null) restore()
         }

@@ -139,6 +139,13 @@ private fun RoutineWeek(minutes: List<Int>) {
     }
 }
 
+@androidx.annotation.StringRes
+internal fun Library.paceLogLabel(today: LocalDate): Int? {
+    val volume = next ?: return null
+    if (timer != null || volume.rate(today) != null) return null
+    return if (volume.sessions.isEmpty()) R.string.plan_first_log else R.string.manual_log
+}
+
 @Composable
 internal fun ReadingPace(library: Library, volume: Volume, today: LocalDate) {
     val plan = requireNotNull(library.plan)

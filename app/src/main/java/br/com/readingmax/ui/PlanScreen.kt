@@ -43,8 +43,8 @@ fun PlanScreen(
         } else {
             BookLine(next.book, next) { detail(next.book.id) }
             ReadingPace(summary, next, today)
-            if (next.sessions.isEmpty() && library.active == null) {
-                Secondary(R.string.plan_first_log) { manual(next.reading.id) }
+            summary.paceLogLabel(today)?.let { label ->
+                Secondary(label) { manual(next.reading.id) }
             }
         }
         HorizontalDivider()

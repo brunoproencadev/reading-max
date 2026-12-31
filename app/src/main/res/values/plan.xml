@@ -32,6 +32,7 @@
     <string name="plan_choose_active">Livro guardado na estante. Escolha o que quer ler agora.</string>
     <string name="plan_added">Livros adicionados ficam na estante mesmo se você cancelar o plano.</string>
     <string name="plan_first_log">Registrar primeira sessão</string>
+    <string name="plan_log_saves">Abrir o registro também salva o plano.</string>
     <string name="plan_pages_daily">Cerca de %1$d páginas por dia de leitura</string>
     <string name="plan_pages_one">Cerca de uma página por dia de leitura</string>
     <string name="plan_pages_slow">Menos de uma página por dia de leitura</string>

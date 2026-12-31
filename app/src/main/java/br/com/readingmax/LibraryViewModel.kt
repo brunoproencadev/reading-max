@@ -10,6 +10,8 @@ import br.com.readingmax.data.Catalog
 import br.com.readingmax.data.LibraryConflict
 import br.com.readingmax.data.LibraryRepository
 import br.com.readingmax.domain.Library
+import br.com.readingmax.domain.Plan
+import br.com.readingmax.domain.Reading
 import br.com.readingmax.widget.HIDE_BOOKS
 import br.com.readingmax.widget.updateWidgets
 import kotlinx.coroutines.CancellationException
@@ -69,6 +71,17 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
     }
 
     fun dismissError() { error = null }
+
+    // Wait for Room to publish the committed plan. A reread gets a new reading ID.
+    internal data class PlanConfirmation(val planId: String, val logBookId: String?)
+    internal var confirmedPlan by mutableStateOf<PlanConfirmation?>(null)
+        private set
+
+    internal fun confirmPlan(plan: Plan, start: Reading?, logBookId: String? = null) {
+        save(after = { confirmedPlan = PlanConfirmation(plan.id, logBookId) }) { setPlan(plan, start) }
+    }
+
+    internal fun planHandled() { confirmedPlan = null }
 
     fun save(after: () -> Unit = {}, exclusive: Boolean = true, action: suspend LibraryRepository.() -> Unit) {
         if (exclusive && saving) return

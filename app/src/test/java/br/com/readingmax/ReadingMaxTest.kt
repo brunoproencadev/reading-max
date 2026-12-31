@@ -115,6 +115,7 @@ class ReadingMaxTest {
         await("5 dias de leitura · 2 de descanso")
         await("20 min por dia de leitura")
         await("Últimos 12 meses · 0 livros")
+        compose.onNodeWithText("Registrar primeira sessão").assertDoesNotExist()
         capture("resumo")
         click("Usar este plano")
         await("Leitura de hoje")
@@ -256,6 +257,104 @@ class ReadingMaxTest {
         assertEquals(routine, runBlocking { repository.snapshot().plan })
     }
 
+    @Test fun firstPlanCanOpenTheLogDirectlyButOnlySavingTheSessionCounts() {
+        val book = Book(title = "O caminho", length = 200)
+        val reading = Reading(bookId = book.id, status = ReadingStatus.READING)
+        runBlocking { repository.saveBook(book, reading) }
+        click("Montar meu plano")
+        click("Filosofia")
+        click("Continuar")
+        click("Continuar")
+        click("Revisar plano")
+        await(book.title)
+        assertEquals(null, runBlocking { repository.snapshot().plan })
+        compose.onNodeWithText("Registrar primeira sessão").performScrollTo().performClick()
+        await("Salvar sessão")
+        await(book.title)
+        compose.activityRule.scenario.recreate()
+        await("Salvar sessão")
+        val state = runBlocking { repository.snapshot() }
+        assertEquals(1, state.plans.size)
+        assertEquals(0, state.sessions.size)
+        enter("Minutos", "20")
+        enter("Página final", "8")
+        click("Salvar sessão")
+        await("Leitura de hoje")
+        val logged = runBlocking { repository.snapshot() }.sessions.single()
+        assertEquals(reading.id, logged.readingId)
+        assertEquals(8, logged.delta)
+        click("Meu plano")
+        compose.onNodeWithText("Registrar primeira sessão").assertDoesNotExist()
+    }
+
+    @Test fun aStalePaceCanBeMeasuredFromEitherPlanScreenAndCancelledWithoutLogging() {
+        seedBooks()
+        val old = runBlocking {
+            val reading = repository.snapshot().next!!.reading
+            val log = Session(readingId = reading.id, day = java.time.LocalDate.now().minusDays(31).toEpochDay(),
+                start = 0, end = 12, seconds = 1200)
+            repository.saveSession(log, finish = false)
+            log
+        }
+        click("Meu plano")
+        await("Editar plano")
+        compose.onNodeWithText("Registrar primeira sessão").assertDoesNotExist()
+        compose.onNodeWithText("Registrar sessão").assertExists()
+        click("Editar plano")
+        enter("Minutos por dia", "35")
+        click("Continuar")
+        click("Revisar plano")
+        click("Registrar sessão")
+        await("Salvar sessão")
+        icon("Voltar")
+        await("35 min por dia de leitura")
+        val state = runBlocking { repository.snapshot() }
+        assertEquals(listOf(old), state.sessions)
+        assertEquals(2, state.plans.size)
+    }
+
+    @Test fun aRunningTimerDoesNotOfferASecondLogInThePlan() {
+        seedBooks()
+        val app = compose.activity.application as ReadingApplication
+        runBlocking { repository.startTimer(repository.snapshot().next!!.reading.id, app.sample()) }
+        click("Meu plano")
+        await("Editar plano")
+        compose.onNodeWithText("Registrar primeira sessão").assertDoesNotExist()
+        click("Editar plano")
+        click("Continuar")
+        click("Revisar plano")
+        await("O vale dos girassóis")
+        compose.onNodeWithText("Registrar primeira sessão").assertDoesNotExist()
+        compose.onNodeWithText("Registrar sessão").assertDoesNotExist()
+        assertEquals(true, runBlocking { repository.snapshot().timer!!.running })
+    }
+
+    @Test fun rereadFromThePlanLogsAgainstTheNewAttempt() {
+        seedBooks()
+        val book = Book(title = "Luz do dia", length = 96)
+        val previous = Reading(bookId = book.id, status = ReadingStatus.FINISHED, rating = 5)
+        runBlocking { repository.saveBook(book, previous) }
+        click("Meu plano")
+        click("Editar plano")
+        click("Continuar")
+        click("Revisar plano")
+        click("Trocar livro")
+        tab(book.title)
+        await("Ao salvar, você começará uma releitura. As sessões e a avaliação anteriores ficam no histórico.")
+        compose.onNodeWithText("Registrar primeira sessão").performScrollTo().performClick()
+        await("Salvar sessão")
+        await(book.title)
+        enter("Minutos", "30")
+        enter("Página final", "15")
+        click("Salvar sessão")
+        await("Cerca de 15 páginas por dia de leitura")
+        val state = runBlocking { repository.snapshot() }
+        assertEquals(5, state.byReading.getValue(previous.id).rating)
+        assertEquals(book.id, state.next!!.book.id)
+        assertEquals(false, state.next!!.reading.id == previous.id)
+        assertEquals(state.next!!.reading.id, state.sessions.single().readingId)
+    }
+
     @Test fun shelfChoiceOnlyChangesTheReadingStatusWhenThePlanIsConfirmed() {
         seedBooks()
         val book = Book(title = "Dom Casmurro", length = 226, author = "Machado de Assis")
@@ -275,6 +374,8 @@ class ReadingMaxTest {
         compose.activityRule.scenario.recreate()
         await("Dom Casmurro")
         capture("resumo-livro")
+        compose.onNodeWithText("Abrir o registro também salva o plano.").performScrollTo()
+        capture("resumo-registro")
         val old = runBlocking { repository.snapshot() }
         assertEquals(null, old.plan!!.preferredBook)
         assertEquals(ReadingStatus.WISHLIST, old.volumes.single { it.book.id == book.id }.reading.status)

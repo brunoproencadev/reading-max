@@ -70,6 +70,15 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
         }
     }
     val manual: (String) -> Unit = { open("log/$it") }
+    val confirmation = model.confirmedPlan
+    LaunchedEffect(confirmation, plan.id) {
+        if (confirmation == null || confirmation.planId != plan.id) return@LaunchedEffect
+        if (nav.currentDestination?.route == "editPlan") back()
+        if (confirmation.logBookId != null && library.timer == null) {
+            library.current.firstOrNull { it.book.id == confirmation.logBookId }?.let { manual(it.reading.id) }
+        }
+        model.planHandled()
+    }
     val editSession: (String) -> Unit = { open("session/$it") }
     fun timer(readingId: String) {
         if (library.timer != null) open("timer")
@@ -93,9 +102,7 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 }
             }
             composable("editPlan") {
-                PlanEditor(library, model, today, back) { updated, start ->
-                    model.save(back) { setPlan(updated, start) }
-                }
+                PlanEditor(library, model, today, back)
             }
             composable("shelf") {
                 ShelfScreen(library, add, detail) { change ->

@@ -12,7 +12,7 @@ data class Adjustment(val missed: Int, val extras: List<Int>)
 private fun Plan.capacity(start: LocalDate, days: Int): Int =
     (0 until days).sumOf { minutesOn(start.plusDays(it.toLong())) }
 
-private fun Volume.rate(today: LocalDate): Double? {
+internal fun Volume.rate(today: LocalDate): Double? {
     val recent = sessions.filter { it.day in today.toEpochDay() - 29..today.toEpochDay() && it.delta > 0 }
     val seconds = recent.sumOf { it.seconds.toLong() }
     if (seconds == 0L) return null
