@@ -566,7 +566,12 @@ class ReadingMaxTest {
         }
         tab("Estante")
         await("9 na estante")
-        compose.waitForIdle()
+        fun awaitPhotos() {
+            val photos = compose.onAllNodes(hasStateDescription("Capa · Minha foto"), useUnmergedTree = true)
+            compose.waitUntil(6_000) { photos.fetchSemanticsNodes().size == 9 }
+            compose.waitForIdle()
+        }
+        awaitPhotos()
         capture("estante-fotos")
         compose.onAllNodesWithContentDescription("O Leão", substring = true).onFirst().performClick()
         await("Capa · Minha foto")
@@ -580,8 +585,14 @@ class ReadingMaxTest {
             compose.onAllNodes(hasText("Mista") and (isSelected() or isOn())).fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(ShelfView.MIXED, runBlocking { repository.snapshot().shelf.view })
-        compose.waitForIdle()
+        awaitPhotos()
         capture("estante-mista")
+        click("Lombadas")
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasText("Lombadas") and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
+        awaitPhotos()
+        capture("estante-lombadas")
         click("Lista")
         await("Dom Casmurro")
         assertEquals(9, runBlocking { repository.snapshot().books.size })
@@ -595,12 +606,21 @@ class ReadingMaxTest {
         runBlocking {
             repository.restore(br.com.readingmax.data.Backup(1, listOf(Plan()), Preferences(),
                 books, readings, emptyList(), emptyList(), emptyList()), emptyShelf = true)
+            val large = Bitmap.createBitmap(1536, 2048, Bitmap.Config.ARGB_8888)
+            (books.take(7) + books.takeLast(7)).forEach { repository.setPhoto(it, Face.FRONT, large) }
+            large.recycle()
         }
         tab("Estante")
         await("132 na estante")
         val list = compose.onNode(hasScrollToIndexAction())
         list.performScrollToIndex(44)
         compose.onNodeWithContentDescription("Volume 1,", substring = true).assertExists()
+        list.performScrollToIndex(0)
+        click("Lombadas")
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasText("Lombadas") and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
+        list.performScrollToNode(hasContentDescription("Volume 1,", substring = true))
         list.performScrollToIndex(0)
         click("Lista")
         compose.waitUntil(5000) {
@@ -609,6 +629,7 @@ class ReadingMaxTest {
         list.performScrollToIndex(133)
         tab("Volume 1")
         await("Seu progresso")
+        await("Capa · Minha foto")
         compose.onNodeWithText("Volume 1").assertExists()
     }
 

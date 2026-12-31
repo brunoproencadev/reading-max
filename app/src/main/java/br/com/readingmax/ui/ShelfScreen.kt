@@ -204,7 +204,7 @@ fun ShelfScreen(
                                 .clickable(role = Role.Button,
                                     onClickLabel = stringResource(R.string.open_detail)) { open(book.id) },
                                 contentAlignment = Alignment.BottomCenter) {
-                                ShelfBook(book, !cover, Modifier.fillMaxWidth().height(bookHeight))
+                                ShelfBook(book, !cover, bookHeight)
                             }
                         }
                         val remaining = covers.drop(row.size).sumOf { if (it) 2.0 else 1.0 }.toFloat()

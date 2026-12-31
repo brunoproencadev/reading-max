@@ -17,24 +17,27 @@ import br.com.readingmax.data.*
 import br.com.readingmax.domain.Book
 
 @Composable
-internal fun rememberArtwork(book: Book, edge: Int, includeSpine: Boolean = true): Artwork? =
-    key(book.frontPhoto, book.spinePhoto, book.coverUrl, book.isbn, edge, includeSpine) {
+internal fun rememberArtwork(book: Book, frontEdge: Int, spineEdge: Int? = frontEdge): Artwork? =
+    key(book.frontPhoto, book.spinePhoto, book.coverUrl, book.isbn, frontEdge, spineEdge) {
         val context = LocalContext.current
         val art by produceState<Artwork?>(null) {
-            value = context.loadArtwork(book, edge, includeSpine = includeSpine)
+            value = context.loadArtwork(book, frontEdge, spineEdge = spineEdge)
         }
         art
     }
 
 @Composable
+internal fun coverSourceText(art: Artwork?) = stringResource(when (art?.origin) {
+    CoverOrigin.PHOTO -> R.string.art_photo
+    CoverOrigin.PUBLISHER -> R.string.art_publisher
+    CoverOrigin.ISBN -> R.string.art_isbn
+    CoverOrigin.EDITION -> R.string.art_edition
+    null -> if (art == null) R.string.art_loading else R.string.art_none
+})
+
+@Composable
 internal fun CoverSource(art: Artwork?, modifier: Modifier = Modifier) {
-    Hint(stringResource(when (art?.origin) {
-        CoverOrigin.PHOTO -> R.string.art_photo
-        CoverOrigin.PUBLISHER -> R.string.art_publisher
-        CoverOrigin.ISBN -> R.string.art_isbn
-        CoverOrigin.EDITION -> R.string.art_edition
-        null -> if (art == null) R.string.art_loading else R.string.art_none
-    }), modifier)
+    Hint(coverSourceText(art), modifier)
 }
 
 @Composable

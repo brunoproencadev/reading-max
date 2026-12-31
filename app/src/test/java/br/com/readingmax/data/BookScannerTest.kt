@@ -2,8 +2,10 @@ package br.com.readingmax.data
 
 import android.graphics.Bitmap
 import android.net.Uri
+import br.com.readingmax.domain.Book
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +36,48 @@ class BookScannerTest {
             if (width == 600) assertEquals(600, photo.width)
             photo.recycle()
         }
+    }
+
+    @Test fun shelfThumbnailsRespectTheirPixelBudgetAndLeaveTheOriginalIntact() {
+        val files = PhotoFiles(RuntimeEnvironment.getApplication())
+        val original = Bitmap.createBitmap(1536, 2048, Bitmap.Config.ARGB_8888)
+        val id = files.write(BookPhoto(Face.FRONT, original))
+        original.recycle()
+        val edges = listOf(540, 420, 384, 192, 960, 1536, 2048)
+        val dimensions = edges.map { edge ->
+            val image = requireNotNull(files.read(id, edge))
+            println("edge=$edge actual=${image.width}x${image.height} allocated=${image.allocationByteCount}")
+            val measured = image.width to image.height
+            assertTrue(image.allocationByteCount <= edge * edge * 3)
+            image.recycle()
+            measured
+        }
+        assertEquals(edges.map { it * 3 / 4 to it }, dimensions)
+        files.file(id).delete()
+    }
+
+    @Test fun spineModeKeepsThePrintedSideSharpWithoutKeepingAFullFront() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val files = PhotoFiles(context)
+        fun photo(face: Face, width: Int): String {
+            val bitmap = Bitmap.createBitmap(width, 2048, Bitmap.Config.ARGB_8888)
+            return files.write(BookPhoto(face, bitmap)).also { bitmap.recycle() }
+        }
+        val book = Book(title = "Coleção", frontPhoto = photo(Face.FRONT, 1536), spinePhoto = photo(Face.SPINE, 240))
+        val result = context.loadArtwork(book, 192, offline = true, spineEdge = 420)
+        val front = requireNotNull(result.front)
+        val spine = requireNotNull(result.spine)
+        println("spineView=${front.allocationByteCount + spine.allocationByteCount}")
+        assertEquals(192, front.height)
+        assertEquals(420, spine.height)
+        assertEquals(49, spine.width)
+        assertTrue(front.allocationByteCount + spine.allocationByteCount < 200_000)
+        val widget = context.loadArtwork(book, 216, offline = true, spineEdge = null)
+        assertEquals(216, widget.front?.height)
+        assertNull(widget.spine)
+        files.file(requireNotNull(book.frontPhoto)).delete()
+        files.file(requireNotNull(book.spinePhoto)).delete()
+        Unit
     }
 
     @Test fun respectsCameraRotationWithoutPersistingTheOriginalMetadata() {

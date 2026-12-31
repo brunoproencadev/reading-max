@@ -66,6 +66,7 @@ class PhotoFiles(context: Context) {
     }
 
     internal fun read(id: String?, edge: Int): Bitmap? {
+        require(edge in 1..2048)
         val file = id?.let(::file) ?: return null
         if (file.length() !in 1..6_291_456L) return null
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -78,6 +79,14 @@ class PhotoFiles(context: Context) {
         options.inJustDecodeBounds = false
         options.inSampleSize = 1
         while (dimension / (options.inSampleSize * 2) >= edge) options.inSampleSize *= 2
-        return decode()
+        // JPEG subsampling only accepts powers of two. Keep the smaller, exact
+        // thumbnail instead of retaining an image up to four times its area.
+        val sampled = decode() ?: return null
+        val longest = maxOf(sampled.width, sampled.height)
+        if (longest <= edge) return sampled
+        val ratio = edge.toFloat() / longest
+        val width = (sampled.width * ratio).roundToInt().coerceAtLeast(1)
+        val height = (sampled.height * ratio).roundToInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(sampled, width, height, true).also { sampled.recycle() }
     }
 }

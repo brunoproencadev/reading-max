@@ -53,7 +53,7 @@ internal fun Context.openReader(target: String): PendingIntent {
 }
 
 private suspend fun Context.thumbnail(book: Book): Bitmap {
-    val cached = loadArtwork(book, 216, offline = true, includeSpine = false).front
+    val cached = loadArtwork(book, 216, offline = true, spineEdge = null).front
     if (cached != null) {
         val scale = minOf(144f / cached.width, 216f / cached.height)
         return Bitmap.createScaledBitmap(cached, (cached.width * scale).toInt().coerceAtLeast(1),

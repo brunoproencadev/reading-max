@@ -28,9 +28,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import br.com.readingmax.R
 import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.ReadingStatus
@@ -81,7 +83,7 @@ fun Canvas.drawJacket(book: Book, serif: Typeface, sans: Typeface) {
 }
 
 @Composable
-fun BookCover(book: Book, modifier: Modifier = Modifier, art: Artwork? = rememberArtwork(book, 384, false)) {
+fun BookCover(book: Book, modifier: Modifier = Modifier, art: Artwork? = rememberArtwork(book, 384, spineEdge = null)) {
     val front = art?.front
     Box(modifier.aspectRatio(2f / 3f), contentAlignment = Alignment.Center) {
         if (front != null) {
@@ -124,12 +126,15 @@ internal fun InspectBook(book: Book, art: Artwork?) {
 }
 
 @Composable
-internal fun ShelfBook(book: Book, spine: Boolean, modifier: Modifier) {
-    val art = rememberArtwork(book, 540)
+internal fun ShelfBook(book: Book, spine: Boolean, height: Dp) {
+    val edge = with(LocalDensity.current) { height.roundToPx().coerceIn(1, 768) }
+    // At 81 degrees the front occupies a narrow strip. Keep the spine legible.
+    val art = rememberArtwork(book, if (spine) minOf(edge, 192) else edge, spineEdge = edge)
     val context = LocalContext.current
     val fonts = remember(context) { BookFonts(context) }
     val pose = if (spine) BookPose.SPINE else BookPose.COVER
-    Canvas(modifier) {
+    val source = coverSourceText(art)
+    Canvas(Modifier.fillMaxWidth().height(height).semantics { stateDescription = source }) {
         val inset = (if (spine) 1f else 5f).dp.toPx()
         val h = size.height
         val trim = (book.title.hashCode().ushr(1) % 11) / 100f
