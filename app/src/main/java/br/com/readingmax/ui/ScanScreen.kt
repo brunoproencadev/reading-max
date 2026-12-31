@@ -30,11 +30,13 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ScanScreen(back: () -> Unit, useText: (String, Bitmap?) -> Unit) {
     BackHandler { back() }
-    var image by remember { mutableStateOf<Bitmap?>(null) }
-    var retain by remember { mutableStateOf(false) }
+    val draft = photoDraft("recognition", clearOnExit = true)
+    val image = draft.source
+    var retain by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     var candidates by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var recognizing by remember { mutableStateOf(false) }
+    if (draft.waitForPhoto()) return
     LaunchedEffect(image) {
         val current = image ?: return@LaunchedEffect
         candidates = emptyList()
@@ -73,7 +75,7 @@ fun ScanScreen(back: () -> Unit, useText: (String, Bitmap?) -> Unit) {
                     }
                 }
             }
-            PhotoInput { image = it; retain = false }
+            PhotoInput { draft.start(it); retain = false }
             TextButton(onClick = back) { Text(stringResource(R.string.scan_manual)) }
         }
     }

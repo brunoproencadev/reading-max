@@ -43,7 +43,7 @@ internal fun PlanBookPicker(
                     }
                 }) { saveBook(book, reading, photo) }
             },
-            notice = R.string.plan_added,
+            inPlan = true,
         )
         return
     }

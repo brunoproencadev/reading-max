@@ -35,5 +35,6 @@
     <string name="art_scanned_front">Foto pronta para a capa</string>
     <string name="art_scanned_spine">Foto pronta para a lombada</string>
     <string name="art_discard">Descartar foto</string>
+    <string name="art_draft_missing">A foto temporária não está mais disponível. Descarte o rascunho para escolher outra foto ou continuar sem ela.</string>
     <string name="art_loading">Carregando a capa…</string>
 </resources>

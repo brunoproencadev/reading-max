@@ -35,14 +35,13 @@ fun CatalogScreen(
     initial: String,
     back: () -> Unit,
     detail: (String) -> Unit,
-    @androidx.annotation.StringRes notice: Int? = null,
+    inPlan: Boolean = false,
     save: (Book, Reading, BookPhoto?) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf(initial.take(200)) }
     var scanning by rememberSaveable { mutableStateOf(false) }
-    var scanned by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var approved by remember { mutableStateOf<BookPhoto?>(null) }
-    val confirm: (Book, Reading) -> Unit = { book, reading -> save(book, reading, approved) }
+    val photo = photoDraft("catalog", clearOnExit = inPlan)
+    val confirm: (Book, Reading) -> Unit = { book, reading -> save(book, reading, photo.approved) }
     var manual by rememberSaveable { mutableStateOf(false) }
     var selection by rememberSaveable { mutableStateOf<String?>(null) }
     var hits by remember { mutableStateOf<List<CatalogHit>?>(null) }
@@ -56,8 +55,7 @@ fun CatalogScreen(
     if (scanning) {
         ScanScreen(back = { scanning = false }) { text, image ->
             query = text
-            approved = null
-            scanned = image
+            photo.start(image)
             hits = null
             previous = null
             failed = false
@@ -65,11 +63,9 @@ fun CatalogScreen(
         }
         return
     }
-    scanned?.let { image ->
-        PhotoCrop(image, null, back = { scanned = null }) { crop ->
-            approved = crop
-            scanned = null
-        }
+    if (photo.waitForPhoto()) return
+    photo.source?.let { image ->
+        PhotoCrop(image, null, photo::clear, photo::approve)
         return
     }
     val invalid = query.trim().matches(Regex("[0-9 Xx-]{10,}")) && isbn == null
@@ -128,7 +124,7 @@ fun CatalogScreen(
                 previous = null
                 hits = null
             }
-        }, photo = approved, loading = hit.edition != null, skip = {
+        }, photo = photo.approved, loading = hit.edition != null, skip = {
             selection = Json.encodeToString(hit.copy(edition = null))
         }, save = confirm)
         return
@@ -138,13 +134,13 @@ fun CatalogScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { PageHeader(stringResource(R.string.add_book), back) }
-        if (notice != null) item { Hint(stringResource(notice)) }
-        approved?.let { crop ->
+        if (inPlan) item { Hint(stringResource(R.string.plan_added)) }
+        photo.approved?.let { crop ->
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (crop.face == Face.FRONT) R.string.art_scanned_front else R.string.art_scanned_spine),
                         Modifier.weight(1f))
-                    ActionIcon(R.drawable.ic_trash, R.string.art_discard) { approved = null }
+                    ActionIcon(R.drawable.ic_trash, R.string.art_discard, photo::clear)
                 }
             }
         }

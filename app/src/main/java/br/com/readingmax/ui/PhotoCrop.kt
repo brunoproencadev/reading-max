@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -39,25 +41,29 @@ internal fun FaceChoice(value: Face, change: (Face) -> Unit) {
 }
 
 private val whole = Rect(0f, 0f, 1f, 1f)
+private val cropBounds = listSaver<Rect, Float>(
+    save = { listOf(it.left, it.top, it.right, it.bottom) },
+    restore = { Rect(it[0], it[1], it[2], it[3]) },
+)
 
 @Composable
 internal fun PhotoCrop(source: Bitmap, initialFace: Face?, back: () -> Unit, use: (BookPhoto) -> Unit) {
-    var face by remember(source) { mutableStateOf(initialFace ?: Face.FRONT) }
-    var rotation by remember(source) { mutableIntStateOf(0) }
+    var face by rememberSaveable(source) { mutableStateOf(initialFace ?: Face.FRONT) }
+    var rotation by rememberSaveable(source) { mutableIntStateOf(0) }
     val image = remember(source, rotation) { source.turn(rotation) }
-    var bounds by remember(image) { mutableStateOf(whole) }
-    var fine by remember { mutableStateOf(false) }
-    var preview by remember(image) { mutableStateOf<Bitmap?>(null) }
+    var bounds by rememberSaveable(image, stateSaver = cropBounds) { mutableStateOf(whole) }
+    var fine by rememberSaveable(source) { mutableStateOf(false) }
+    var preview by rememberSaveable(image) { mutableStateOf(false) }
     val invalid = bounds.width * image.width < 16 || bounds.height * image.height < 32
-    val previous = { if (preview != null) preview = null else back() }
+    val previous = { if (preview) preview = false else back() }
     BackHandler { previous() }
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val height = with(LocalDensity.current) { (windowHeight.toDp() * .43f).coerceIn(210.dp, 470.dp) }
     Page {
         PageHeader(stringResource(R.string.art_crop), previous)
         if (initialFace == null) FaceChoice(face) { face = it }
-        val result = preview
-        if (result != null) {
+        if (preview && !invalid) {
+            val result = remember(image, bounds) { image.crop(bounds.left, bounds.top, bounds.right, bounds.bottom) }
             Image(result.asImageBitmap(), stringResource(if (face == Face.FRONT) R.string.front else R.string.spine),
                 modifier = Modifier.fillMaxWidth().height(height))
             Hint(stringResource(R.string.art_private))
@@ -79,7 +85,7 @@ internal fun PhotoCrop(source: Bitmap, initialFace: Face?, back: () -> Unit, use
             }
             if (invalid) Text(stringResource(R.string.art_invalid), color = MaterialTheme.colorScheme.error)
             Primary(R.string.art_preview, R.drawable.ic_photo, enabled = !invalid) {
-                preview = image.crop(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                preview = true
             }
             SwitchRow(stringResource(R.string.art_precise), fine) { fine = it }
             if (fine) {

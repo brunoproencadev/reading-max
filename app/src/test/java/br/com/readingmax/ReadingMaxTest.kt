@@ -627,6 +627,41 @@ class ReadingMaxTest {
         assertEquals(ReadingStatus.FINISHED, state.readings.single().status)
     }
 
+    @Test fun photoPickerAndSpinePreviewSurviveRotationUntilThePhotoIsApproved() {
+        seedBooks()
+        click("O vale dos girassóis")
+        click("Adicionar capa")
+        click("Lombada")
+        val uri = Uri.parse("content://example.test/album/spine")
+        val stream = java.io.ByteArrayOutputStream()
+        Bitmap.createBitmap(512, 74, Bitmap.Config.ARGB_8888).writePng(stream)
+        shadowOf(compose.activity.contentResolver).registerInputStreamSupplier(uri) {
+            stream.toByteArray().inputStream()
+        }
+        click("Escolher uma foto")
+        val picker = shadowOf(compose.activity).nextStartedActivityForResult
+        compose.activityRule.scenario.recreate()
+        compose.runOnIdle {
+            compose.activity.activityResultRegistry.dispatchResult(picker.requestCode, Activity.RESULT_OK, Intent().setData(uri))
+        }
+        click("Girar 90°")
+        click("Ajuste fino")
+        compose.activityRule.scenario.recreate()
+        await("Bordas esquerda e direita")
+        click("Conferir recorte")
+        compose.activityRule.scenario.recreate()
+        assertEquals(null, runBlocking { repository.snapshot().books.single().spinePhoto })
+        click("Usar esta foto")
+        await("Capa e lombada")
+        val saved = runBlocking { repository.snapshot().books.single() }
+        assertEquals(null, saved.frontPhoto)
+        val spine = requireNotNull(runBlocking { compose.activity.loadArtwork(saved, 1024) }.spine)
+        assertEquals(74, spine.width)
+        assertEquals(512, spine.height)
+        compose.onNodeWithText("Lombada").assertIsSelected()
+        await("Remover minha foto")
+    }
+
     @Test fun aBookWithoutArtworkOffersSeparatePhotosWithoutOpeningTheEditor() {
         seedBooks()
         click("O vale dos girassóis")

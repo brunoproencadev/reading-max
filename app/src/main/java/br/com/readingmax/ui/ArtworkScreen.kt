@@ -45,16 +45,17 @@ internal fun ArtworkScreen(
     change: (Face, Bitmap?, () -> Unit) -> Unit,
 ) {
     var face by rememberSaveable(book.id) { mutableStateOf(Face.FRONT) }
-    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    val draft = photoDraft("artwork")
     var removing by remember { mutableStateOf(false) }
-    val art = rememberArtwork(book, 960)
-    val source = photo
+    if (draft.waitForPhoto()) return
+    val source = draft.source
     if (source != null) {
-        PhotoCrop(source, face, { photo = null }) { crop ->
-            change(crop.face, crop.image) { photo = null }
+        PhotoCrop(source, face, draft::clear) { crop ->
+            change(crop.face, crop.image, draft::clear)
         }
         return
     }
+    val art = rememberArtwork(book, 960)
     if (removing) ConfirmDelete(stringResource(R.string.art_delete_title),
         stringResource(R.string.art_delete_hint), { removing = false }) {
         removing = false
@@ -73,7 +74,7 @@ internal fun ArtworkScreen(
         if (front) CoverSource(art)
         if (front && book.hasUnconfirmedCover && book.frontPhoto == null) LegacyCover(book, resolve)
         Text(stringResource(if (front) R.string.art_front_hint else R.string.art_spine_hint))
-        PhotoInput { photo = it }
+        PhotoInput(draft::start)
         Hint(stringResource(R.string.art_private))
         if (book.photo(face) != null) {
             TextButton(onClick = { removing = true }) {

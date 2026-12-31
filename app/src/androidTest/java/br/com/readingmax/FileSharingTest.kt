@@ -35,5 +35,8 @@ class FileSharingTest {
         assertThrows(IllegalArgumentException::class.java) {
             FileProvider.getUriForFile(context, authority, File(context.filesDir, "book-photos/private.jpg"))
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            FileProvider.getUriForFile(context, authority, File(context.cacheDir, "photo-drafts/FRONT-private.png"))
+        }
     }
 }
