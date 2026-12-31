@@ -1,21 +1,18 @@
 package br.com.readingmax.ui
 
 import android.content.Context
-import android.content.Intent
-import android.content.ClipData
 import android.graphics.*
-import android.net.Uri
+import android.graphics.text.LineBreaker
+import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
-import androidx.core.content.FileProvider
-import br.com.readingmax.data.loadArtwork
+import br.com.readingmax.data.Artwork
+import androidx.core.content.ContextCompat
 import br.com.readingmax.R
 import br.com.readingmax.domain.Book
-import java.io.File
-import java.io.IOException
-import java.io.OutputStream
+import br.com.readingmax.domain.Format
 
 data class StoryOptions(
     val night: Boolean,
@@ -24,141 +21,135 @@ data class StoryOptions(
     val rating: Int?,
     val caption: String,
     val signature: String,
+    val opening: Boolean = false,
 )
 
-suspend fun Context.catalogCover(book: Book, width: Int, offline: Boolean = false): Bitmap? {
-    return loadArtwork(book, width * 3 / 2, offline, includeSpine = false).front
+private const val SAFE_TOP = 212f
+private const val CONTENT_BOTTOM = 1558f
+private const val CENTER = 540f
+
+private fun textBlock(
+    text: String, type: Typeface, color: Int, weight: Int, size: Int, lines: Int,
+    minimum: Int = size, width: Int = 902, tracking: Float = 0f,
+): StaticLayout {
+    val value = text.trim().replace(Regex("\\s+"), " ")
+    var current = size
+    while (true) {
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            this.color = color
+            typeface = type
+            fontVariationSettings = "'wght' $weight"
+            textSize = current.toFloat()
+            letterSpacing = tracking
+        }
+        val result = StaticLayout.Builder.obtain(value, 0, value.length, paint, width)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false)
+            .apply { if (Build.VERSION.SDK_INT >= 29) setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED) }
+            .setEllipsize(TextUtils.TruncateAt.END).setMaxLines(lines).build()
+        if (current <= minimum || result.getEllipsisCount(result.lineCount - 1) == 0) return result
+        current = maxOf(minimum, current - 4)
+    }
 }
 
-fun Context.renderStory(book: Book, jacket: Bitmap?, options: StoryOptions): Bitmap {
+private fun Canvas.backdrop(night: Boolean, y: Float) {
+    val light = if (night) intArrayOf(0xff516543.toInt(), 0xff263e33.toInt(), 0xff142522.toInt(), 0xff0b1414.toInt())
+        else intArrayOf(0xfffffcf2.toInt(), 0xfff9efda.toInt(), 0xffeee0c8.toInt(), 0xffe8d7bc.toInt())
+    val paint = Paint(Paint.DITHER_FLAG).apply {
+        shader = RadialGradient(485f, y, 1130f, light, floatArrayOf(0f, .41f, .76f, 1f), Shader.TileMode.CLAMP)
+    }
+    drawPaint(paint)
+    if (night) {
+        paint.shader = LinearGradient(0f, 1090f, 0f, 1890f, 0x0003070a, 0x9903070a.toInt(), Shader.TileMode.CLAMP)
+        drawPaint(paint)
+    }
+}
+
+fun Context.renderStory(book: Book, jacket: Bitmap?, options: StoryOptions, spine: Bitmap? = null): Bitmap {
     val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    val serif = resources.getFont(R.font.lora)
-    val sans = Typeface.create(resources.getFont(R.font.sourcesans3), Typeface.BOLD)
-    val ink = Color.rgb(38, 61, 48)
-    val paper = Color.rgb(250, 242, 225)
-    val textColor = if (options.night) paper else ink
-    val accent = if (options.night) Color.rgb(234, 188, 119) else Color.rgb(149, 71, 47)
-    paint.shader = RadialGradient(490f, 520f, 1540f,
-        if (options.night) Color.rgb(62, 89, 71) else Color.rgb(255, 252, 244),
-        if (options.night) Color.rgb(18, 33, 26) else Color.rgb(224, 208, 180), Shader.TileMode.CLAMP)
-    canvas.drawPaint(paint)
-    paint.shader = null
-    paint.color = textColor
-    paint.alpha = 68
-    paint.style = Paint.Style.STROKE
-    paint.strokeWidth = 2f
-    canvas.drawRect(52f, 52f, 1028f, 1868f, paint)
-    paint.style = Paint.Style.FILL
+    val fonts = BookFonts(this)
+    val front = jacket.takeIf { options.cover }
+    val night = options.night
+    val ink = if (night) 0xfffafaf6.toInt() else 0xff183b2d.toInt()
+    val muted = if (night) 0xffc5d1c8.toInt() else 0xff49574b.toInt()
+    val accent = if (night) 0xffedc36d.toInt() else 0xff9b4f30.toInt()
+    val heading = if (options.opening) textBlock(
+        getString(R.string.story_heading).uppercase(ptBR), fonts.sans, accent, 600, 34, 1, tracking = .12f,
+    ) else null
+    val title = if (options.title) textBlock(
+        book.title, if (night && front != null) fonts.sans else fonts.serif, ink,
+        if (night && front != null) 690 else 560, if (front == null) 94 else if (night) 68 else 62, 3, 46,
+    ) else null
+    val author = if (options.title && book.author.isNotBlank()) {
+        textBlock(book.author, fonts.sans, muted, 500, if (front == null) 48 else 40, 2, 32)
+    } else null
+    val phrase = if (options.caption.isNotBlank()) {
+        textBlock("“${options.caption.trim()}”", fonts.serif, ink, 440, 42, 4, 32, width = 866)
+    } else null
+    val signature = if (options.signature.isNotBlank()) {
+        textBlock(options.signature, fonts.sans, muted, 500, 36, 1, 30)
+    } else null
 
-    fun lines(value: String, font: Typeface, size: Float, count: Int, color: Int = textColor): StaticLayout? {
-        if (value.isBlank()) return null
-        val style = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size
-            typeface = font
-            fontVariationSettings = if (font == serif) "'wght' 500" else "'wght' 600"
-            this.color = color
-        }
-        return StaticLayout.Builder.obtain(value, 0, value.length, style, 872)
-            .setIncludePad(false).setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setEllipsize(TextUtils.TruncateAt.END).setMaxLines(count).build()
+    // Compose the actual visible blocks. No hidden element contributes a gap.
+    val headingHeight = heading?.let { it.height + 48 } ?: 0
+    val textHeight = (title?.height ?: 0) + (author?.let { it.height + 10 } ?: 0) +
+        (if (options.rating != null) 103 else 0) + (phrase?.let { it.height + 36 } ?: 0) +
+        (signature?.let { it.height + 24 } ?: 0)
+    val gap = if (front != null && textHeight > 0) 52 else 0
+    val available = CONTENT_BOTTOM - SAFE_TOP - headingHeight - textHeight - gap
+    val height = if (front == null) 0f else {
+        val limit = RectF(104f, 0f, 976f, minOf(1060f, available))
+        projectBook(limit, front.width.toFloat() / front.height, book.length.takeIf { book.format == Format.PRINT },
+            spine?.let { it.width.toFloat() / it.height }, BookPose.HERO).bounds.height()
     }
-    fun plot(block: StaticLayout?, top: Float) {
+    var y = SAFE_TOP + (available - height) / 2f
+    canvas.backdrop(night, if (front != null) y + headingHeight + height * .48f else 835f)
+    fun plot(block: StaticLayout?, margin: Float = 0f) {
         if (block == null) return
+        y += margin
         canvas.save()
-        canvas.translate(104f, top)
+        canvas.translate(CENTER - block.width / 2f, y)
         block.draw(canvas)
         canvas.restore()
+        y += block.height
     }
-    val signature = lines(options.signature, sans, 38f, 1)
-    val label = lines(getString(R.string.story_heading).uppercase(ptBR), sans, 40f, 1)
-    plot(label, 145f)
-    val title = if (options.title) lines(book.title, serif, when {
-        book.title.length <= 20 -> 84f
-        book.title.length <= 44 -> 70f
-        else -> 58f
-    }, 3) else null
-    val author = if (options.title) lines(book.author, sans, 45f, 1) else null
-    val phrase = if (options.caption.isBlank()) null else {
-        val quote = "“${options.caption.replace(Regex("\\s+"), " ")}”"
-        listOf(44f, 40f, 36f, 32f).firstNotNullOfOrNull { size ->
-            lines(quote, serif, size, 3)?.takeIf { it.getEllipsisCount(it.lineCount - 1) == 0 }
-        } ?: lines(options.caption, serif, 32f, 3)
+    if (heading != null) {
+        plot(heading)
+        y += 48f
     }
-    val footer = lines(getString(R.string.app_name), serif, 54f, 1)
-    val textHeight = (title?.height ?: 0) + (author?.let { it.height + 14 } ?: 0) +
-        (if (options.rating != null) 118 else 0) + (phrase?.let { it.height + 42 } ?: 0) +
-        (signature?.let { it.height + 38 } ?: 0)
-    val gap = if (options.cover && textHeight > 0) 58 else 0
-    val height = if (options.cover) minOf(800, 1376 - textHeight - gap) else 0
-    var top = (1896f - height - textHeight - gap) / 2f
-    if (height > 0) {
-        val width = height * 2f / 3
-        val bounds = RectF(540f - width / 2, top, 540f + width / 2, top + height)
-        paint.color = ink
-        paint.setShadowLayer(44f, 0f, 22f, 0x64000000)
-        canvas.drawRoundRect(bounds, 10f, 10f, paint)
-        paint.clearShadowLayer()
-        canvas.save()
-        canvas.clipPath(Path().apply { addRoundRect(bounds, 10f, 10f, Path.Direction.CW) })
-        if (jacket != null) canvas.drawBitmap(jacket, null, bounds, paint)
-        else {
-            canvas.translate(bounds.left, bounds.top)
-            canvas.scale(width / 400, height / 600f)
-            canvas.drawJacket(book, serif, sans)
-        }
-        canvas.restore()
-        top += height + gap
+    if (front != null) {
+        canvas.drawVolume(book, Artwork(front, spine), RectF(104f, y, 976f, y + height), BookPose.HERO, fonts)
+        y += height + gap
     }
-    plot(title, top)
-    top += title?.height ?: 0
-    if (author != null) {
-        plot(author, top + 14f)
-        top += author.height + 14
-    }
+    plot(title)
+    plot(author, 10f)
     options.rating?.let { rating ->
-        top += 44
-        for (index in 0..4) {
-            val star = getDrawable(if (index < rating) R.drawable.ic_star_filled else R.drawable.ic_star)!!.mutate()
+        y += 31
+        repeat(5) { index ->
+            val icon = if (index < rating) R.drawable.ic_star_filled else R.drawable.ic_star
+            val star = requireNotNull(ContextCompat.getDrawable(this, icon)).mutate()
             val x = 540 + (index - 2) * 86
             star.setTint(accent)
-            star.setBounds(x - 36, top.toInt(), x + 36, top.toInt() + 72)
+            star.setBounds(x - 36, y.toInt(), x + 36, y.toInt() + 72)
             star.draw(canvas)
         }
-        top += 74
+        y += 72
     }
-    if (phrase != null) {
-        plot(phrase, top + 42f)
-        top += 42 + phrase.height
+    plot(phrase, 36f)
+    plot(signature, 24f)
+    val brand = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = muted
+        alpha = 190
+        typeface = fonts.serif
+        fontVariationSettings = "'wght' 500"
+        textSize = 36f
     }
-    plot(signature, top + 38f)
-    val mark = getDrawable(R.drawable.ic_book)!!.mutate()
-    mark.setTint(accent)
-    mark.setBounds(509, 1675, 571, 1737)
+    val name = getString(R.string.app_name)
+    val x = (CENTER - (brand.measureText(name) + 58f) / 2).toInt()
+    val mark = requireNotNull(ContextCompat.getDrawable(this, R.drawable.ic_book)).mutate()
+    mark.setTint(brand.color)
+    mark.setBounds(x, 1622, x + 44, 1666)
     mark.draw(canvas)
-    plot(footer, 1742f)
+    canvas.drawText(name, x + 58f, 1656f, brand)
     return bitmap
-}
-
-fun Bitmap.writePng(stream: OutputStream?) {
-    (stream ?: throw IOException("File unavailable")).use {
-        if (!compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException("Could not write image")
-    }
-}
-
-fun Context.storyUri(bitmap: Bitmap): Uri {
-    val folder = File(cacheDir, "stories").apply { mkdirs() }
-    val yesterday = System.currentTimeMillis() - 86_400_000L
-    folder.listFiles()?.filter { it.isFile && it.lastModified() < yesterday }?.forEach { it.delete() }
-    val file = File.createTempFile("reading-max-", ".png", folder)
-    bitmap.writePng(file.outputStream())
-    return FileProvider.getUriForFile(this, "$packageName.files", file)
-}
-
-fun storyIntent(uri: Uri): Intent = Intent(Intent.ACTION_SEND).apply {
-    type = "image/png"
-    putExtra(Intent.EXTRA_STREAM, uri)
-    clipData = ClipData.newRawUri("Reading Max", uri)
-    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 }

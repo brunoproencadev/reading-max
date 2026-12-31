@@ -143,7 +143,9 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
             composable("story/{id}") { route ->
                 val reading = library.byReading[route.arguments?.getString("id")]
                 if (reading != null && reading.status == ReadingStatus.FINISHED) {
-                    StoryScreen(library.byBook.getValue(reading.bookId).withPublisherCredits(), reading, plan.name, back)
+                    StoryScreen(library.byBook.getValue(reading.bookId).withPublisherCredits(), reading, plan.name, back) {
+                        open("artwork/${reading.bookId}")
+                    }
                 } else MissingItem(back)
             }
             composable("notebook/{id}") { route ->

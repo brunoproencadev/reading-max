@@ -2,11 +2,18 @@ package br.com.readingmax
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.graphics.BitmapFactory
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import br.com.readingmax.domain.*
 import br.com.readingmax.data.BookPhoto
 import br.com.readingmax.data.Face
+import br.com.readingmax.data.loadArtwork
+import br.com.readingmax.ui.StoryOptions
+import br.com.readingmax.ui.renderStory
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -16,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import br.com.readingmax.ui.writePng
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -160,9 +168,18 @@ class ReadingMaxTest {
         compose.onNodeWithText("Meu nome").assertIsOff()
         compose.onNodeWithText("Data de conclusão").assertIsOff()
         compose.onNodeWithText("Observação pessoal.").assertDoesNotExist()
+        compose.onNodeWithText("Frase de abertura").assertIsOff()
+        compose.onNodeWithText("Capa do livro").assertDoesNotExist()
         capture("story-previa")
-        click("Capa do livro")
-        click("Título e autor abaixo da capa")
+        click("Frase de abertura")
+        await("Salvar imagem")
+        compose.onNodeWithText("Frase de abertura").assertIsOn()
+        click("Adicionar capa")
+        await("Capa e lombada")
+        icon("Voltar")
+        await("Salvar imagem")
+        compose.onNodeWithText("Frase de abertura").assertIsOn()
+        click("Título e autor")
         await("Escolha a capa ou o título para identificar a leitura.")
         compose.onNodeWithText("Compartilhar").assertIsNotEnabled()
         icon("Voltar")
@@ -180,6 +197,50 @@ class ReadingMaxTest {
         tab("Estante")
         click("Lista")
         await("Concluído · Nota 4 de 5")
+    }
+
+    @Test fun storyPickerReturnsTheSamePreviewAfterRecreation() {
+        seedBooks(0)
+        val book = Book(title = "O Leão, a Feiticeira e o Guarda-roupa", author = "C. S. Lewis", length = 208)
+        val reading = Reading(bookId = book.id, status = ReadingStatus.FINISHED, rating = 5, review = "Privado")
+        val saved = runBlocking {
+            repository.saveBook(book, reading, BookPhoto(Face.FRONT, sampleCover("narnia-publisher.jpg")))
+            sampleSpine()?.let { repository.setPhoto(repository.snapshot().books.single(), Face.SPINE, it) }
+            repository.snapshot().books.single()
+        }
+        tab("Estante")
+        await("1 na estante")
+        compose.onNodeWithContentDescription("O Leão", substring = true).performClick()
+        click("Criar Story")
+        await("Salvar imagem")
+        compose.onNodeWithText("Capa do livro").assertIsOn()
+        compose.onNodeWithText("Frase de abertura").assertIsOff()
+        capture("story-foto")
+        compose.onNodeWithContentDescription("Prévia da imagem para Stories").performClick()
+        await("Fechar prévia")
+        tab("Fechar prévia")
+        click("Frase de abertura")
+        click("Editorial")
+        await("Salvar imagem")
+        click("Salvar imagem")
+        val activity = shadowOf(compose.activity)
+        compose.waitUntil(10_000) { activity.peekNextStartedActivityForResult() != null }
+        val picker = activity.nextStartedActivityForResult
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.intent.action)
+        assertEquals("image/png", picker.intent.type)
+        compose.activityRule.scenario.recreate()
+        await("Criar Story")
+        val target = File(compose.activity.cacheDir, "story-test.png")
+        val result = Intent().setData(Uri.fromFile(target))
+        compose.runOnIdle {
+            compose.activity.activityResultRegistry.dispatchResult(picker.requestCode, Activity.RESULT_OK, result)
+        }
+        await("Imagem salva.")
+        val art = runBlocking { compose.activity.loadArtwork(saved, 1536) }
+        val expected = compose.activity.renderStory(saved, art.front,
+            StoryOptions(false, true, true, 5, "", "", opening = true), art.spine)
+        assertEquals(true, expected.sameAs(BitmapFactory.decodeFile(target.path)))
+        compose.onNodeWithText("Privado").assertDoesNotExist()
     }
 
     @Test fun catchUpIsAPreviewUntilApprovedAndKeepsThePriorPlan() {

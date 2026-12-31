@@ -25,11 +25,15 @@ class FileSharingTest {
         val result = context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it) }
         assertEquals(1080, result.width)
         assertEquals(1920, result.height)
+        assertTrue(image.sameAs(result))
         val authority = "${context.packageName}.files"
         val photo = File(context.cacheDir, "scans/test.jpg")
         assertEquals("scans", FileProvider.getUriForFile(context, authority, photo).pathSegments.first())
         assertThrows(IllegalArgumentException::class.java) {
             FileProvider.getUriForFile(context, authority, context.getDatabasePath("reading-max.db"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            FileProvider.getUriForFile(context, authority, File(context.filesDir, "book-photos/private.jpg"))
         }
     }
 }
