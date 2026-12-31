@@ -24,6 +24,11 @@ android {
     }
     buildFeatures { compose = true }
     testOptions.unitTests.isIncludeAndroidResources = true
+
+    // Keep requests to external book services out of the regular test suite.
+    if (providers.gradleProperty("liveCatalog").orNull == "true") {
+        sourceSets.getByName("test").java.srcDir("src/liveCatalog/java")
+    }
 }
 
 ksp {

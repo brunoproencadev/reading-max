@@ -21,6 +21,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Em macOS ou Linux, use `./gradlew` no lugar de `.\gradlew.bat`. O teste instrumentado precisa de um emulador ou aparelho. O APK de depuração recebe a chave de debug do computador. Antes de trocar de máquina, assinatura ou desinstalar, exporte a biblioteca. Uma nova assinatura pode impedir a atualização direta.
 
+### Catálogo conectado
+
+Este teste opcional consulta quatro ISBNs públicos com o cliente do aplicativo, compara duas edições de *O Hobbit*, limpa o cache de memória e pede as miniaturas com a rede bloqueada para o carregador de imagens. Requer acesso aos serviços do catálogo e de capas durante a primeira leitura. O conjunto normal de testes funciona sem essas consultas.
+
+```powershell
+.\gradlew.bat -PliveCatalog=true :app:testDebugUnitTest --tests "*LiveCatalogTest*" --rerun
+```
+
+Os exemplos de Story de 1080 × 1920 ficam em `app/build/preview/live/`, com o ISBN no nome. Use-os para conferir a composição no ambiente local. As cinco estrelas são dados de demonstração. Os arquivos ficam fora do Git e não são publicados pelo teste.
+
 ## Primeira leitura
 
 1. **Montar meu plano** registra interesses, formatos, tempo por dia e turno. Use zero nos dias livres. Histórico em branco significa desconhecido. Zero livros é um dado válido.
