@@ -36,7 +36,10 @@ private val editionId = Regex("/books/OL[0-9]+M")
 private fun cover(id: Int): String =
     if (id > 0) "https://covers.openlibrary.org/b/id/$id-L.jpg?default=false" else ""
 
-// Only move explicitly labelled names. Unclassified contributors stay as the source supplied them.
+private fun List<String>.creditLine() =
+    filter(String::isNotBlank).distinct().joinToString(", ").take(500).ifEmpty { null }
+
+// Only explicit roles can reclassify a name from the work's author list.
 private fun Book.withCredits(record: JSONObject?, authors: List<String>): Book {
     val credits = record?.optJSONArray("contributors").objects()
     if (credits.isEmpty()) return this
@@ -44,11 +47,15 @@ private fun Book.withCredits(record: JSONObject?, authors: List<String>): Book {
         .map { it.text("name") }.filter { it.isNotBlank() }.distinct()
     val translators = names("translator", "tradutor", "tradutora", "traducao")
     val illustrators = names("illustrator", "ilustrador", "ilustradora", "ilustracao")
-    val secondary = (translators + illustrators).toSet() - names("author", "autor", "autora").toSet()
+    val explicitAuthors = names("author", "autor", "autora")
+    val secondary = (translators + illustrators).toSet() - explicitAuthors.toSet()
+    val primary = (authors + explicitAuthors).filterNot { it in secondary }
+    val known = primary.toSet() + secondary
     return copy(
-        author = authors.filterNot { it in secondary }.joinToString(", ").take(500),
-        translator = translators.joinToString(", ").take(500).ifEmpty { null },
-        illustrator = illustrators.joinToString(", ").take(500).ifEmpty { null },
+        author = primary.creditLine().orEmpty(),
+        translator = translators.creditLine(),
+        illustrator = illustrators.creditLine(),
+        otherCredits = credits.map { it.text("name") }.filterNot { it in known }.creditLine(),
     )
 }
 
@@ -145,6 +152,10 @@ class Catalog(
             else editions(JSONObject().put("entries", JSONArray().put(record)), original.author)
         }.firstOrNull()?.book ?: return original
         if (original.isbn.isNotBlank() && details.isbn.isNotBlank() && original.isbn != details.isbn) return original
+        // Display names may be in "surname, given name" order. Merge complete lines.
+        val translator = listOfNotNull(original.translator, details.translator).creditLine()
+        val illustrator = listOfNotNull(original.illustrator, details.illustrator).creditLine()
+        val classified = listOfNotNull(details.author, translator, illustrator)
         return original.copy(
             length = original.length ?: details.length,
             isbn = original.isbn.ifBlank { details.isbn },
@@ -153,8 +164,10 @@ class Catalog(
             year = original.year ?: details.year,
             language = original.language.ifBlank { details.language },
             author = details.author,
-            translator = details.translator ?: original.translator,
-            illustrator = details.illustrator ?: original.illustrator,
+            translator = translator,
+            illustrator = illustrator,
+            otherCredits = listOfNotNull(original.otherCredits, details.otherCredits)
+                .filterNot { it in classified }.creditLine(),
         )
     }
 

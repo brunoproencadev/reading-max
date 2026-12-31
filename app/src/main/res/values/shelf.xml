@@ -29,6 +29,7 @@
     <string name="book_delete">Excluir livro</string>
     <string name="book_translator">Tradução</string>
     <string name="book_illustrator">Ilustração</string>
+    <string name="book_other_credits">Outros créditos</string>
     <string name="edition_change">Alterar a edição?</string>
     <string name="edition_change_details">Confira o formato, a extensão e sua posição antes de continuar. As sessões, anotações e avaliações serão mantidas. A capa e a lombada anteriores serão desvinculadas.</string>
     <string name="edition_confirm_change">Confirmar alteração</string>

@@ -17,6 +17,7 @@ import br.com.readingmax.data.*
 internal fun EditionCredits(book: Book) {
     book.translator?.let { Hint(stringResource(R.string.named_field, stringResource(R.string.book_translator), it)) }
     book.illustrator?.let { Hint(stringResource(R.string.named_field, stringResource(R.string.book_illustrator), it)) }
+    book.otherCredits?.let { Hint(stringResource(R.string.named_field, stringResource(R.string.book_other_credits), it)) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

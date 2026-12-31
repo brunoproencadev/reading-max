@@ -71,6 +71,7 @@ data class Book(
     val addedAt: Long = System.currentTimeMillis(),
     val translator: String? = null,
     val illustrator: String? = null,
+    val otherCredits: String? = null,
     @kotlinx.serialization.Transient val frontPhoto: String? = null,
     @kotlinx.serialization.Transient val spinePhoto: String? = null,
 ) {
@@ -78,7 +79,7 @@ data class Book(
 
     fun validate() {
         require(title.isNotBlank() && title.length <= 500 && author.length <= 500)
-        require(translator.orEmpty().length <= 500 && illustrator.orEmpty().length <= 500)
+        require(listOfNotNull(translator, illustrator, otherCredits).all { it.length <= 500 })
         require(length == null || length in 1..1_000_000)
         require(year == null || year in 1..9999)
         require(isbn.isEmpty() || isbn == normalizeIsbn(isbn))

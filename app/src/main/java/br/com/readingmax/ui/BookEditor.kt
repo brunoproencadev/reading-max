@@ -40,6 +40,7 @@ fun BookEditor(
     var author by rememberSaveable { mutableStateOf(original.author) }
     var translator by rememberSaveable { mutableStateOf(original.translator.orEmpty()) }
     var illustrator by rememberSaveable { mutableStateOf(original.illustrator.orEmpty()) }
+    var otherCredits by rememberSaveable { mutableStateOf(original.otherCredits.orEmpty()) }
     var format by rememberSaveable { mutableStateOf(original.format) }
     var status by rememberSaveable { mutableStateOf(reading.status) }
     var owned by rememberSaveable { mutableStateOf(original.owned) }
@@ -70,6 +71,7 @@ fun BookEditor(
         save(
             original.copy(title = title.trim(), author = author.trim(), genre = genre.trim(),
                 translator = translator.trim().ifEmpty { null }, illustrator = illustrator.trim().ifEmpty { null },
+                otherCredits = otherCredits.trim().ifEmpty { null },
                 format = format, length = extent, isbn = normalized.orEmpty(), publisher = publisher.trim(),
                 year = year.toIntOrNull(), language = language.trim(), owned = owned,
                 source = if (editionChanged) "" else original.source,
@@ -154,6 +156,7 @@ fun BookEditor(
             Field(language, R.string.language) { language = it }
             Field(translator, R.string.book_translator) { translator = it }
             Field(illustrator, R.string.book_illustrator) { illustrator = it }
+            Field(otherCredits, R.string.book_other_credits) { otherCredits = it }
         }
         Primary(R.string.save, R.drawable.ic_check, enabled = title.isNotBlank() &&
             !invalidExtent && !invalidStart && !invalidYear && !invalidIsbn && !repeated) {

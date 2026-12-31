@@ -37,7 +37,8 @@ class CatalogFlowTest {
             "/search.json" -> """{"docs":[{"key":"/works/OL1W","title":"O vale","author_name":["Ana"],
                 "editions":{"docs":[{"key":"/books/OL222M","title":"O vale","publisher":["Rio"],"isbn":["9780306406157"]}]}}]}"""
             "/books/OL222M.json" -> """{"key":"/books/OL222M","title":"O vale","number_of_pages":336,
-                "isbn_13":["9780306406157"],"contributors":[{"name":"Lia","role":"Translator"}]}"""
+                "isbn_13":["9780306406157"],"contributors":[
+                    {"name":"Lia","role":"Translator"},{"name":"Rui"},{"name":"Luz, Ana"}]}"""
             "/works/OL1W/editions.json" -> """{"entries":[
                 {"title":"O vale","publishers":["Serra"],"number_of_pages":263,"isbn_13":["9788525406798"]},
                 {"title":"O vale","publishers":["Sul"],"isbn_13":["9788535902778"]}]}"""
@@ -151,6 +152,7 @@ class CatalogFlowTest {
         compose.onNodeWithText("Autor ou autora").assertDoesNotExist()
         compose.waitUntil(6000) { compose.onAllNodesWithText("336 pág.", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Tradução · Lia").assertExists()
+        compose.onNodeWithText("Outros créditos · Rui, Luz, Ana").assertExists()
         compose.onNodeWithText("Total de páginas").assertDoesNotExist()
         compose.onNodeWithText("Escolher outra edição").performScrollTo().performClick()
         result("Já na estante")

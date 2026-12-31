@@ -66,12 +66,26 @@ class CatalogTest {
         assertNull(brazilianHit(brazil, "9788525406798"))
     }
 
+    @Test fun preservesNamesWhenTheEditionIsTheOnlySourceOfAuthorship() {
+        val item = JSONObject("""{"entries":[{"title":"O jardim","contributors":[
+            {"role":"Author","name":"Ana"},{"role":"Autora","name":"Clara"},
+            {"role":"Translator","name":"Clara"},{"role":"Illustrator","name":"Paula"},
+            {"name":"Rui"},{"name":"Rui"},{"role":"Prefácio","name":"Maria"},{"name":""}]}]}""")
+        val book = editions(item, "").single().book
+        assertEquals("Ana, Clara", book.author)
+        assertEquals("Clara", book.translator)
+        assertEquals("Paula", book.illustrator)
+        assertEquals("Rui, Maria", book.otherCredits)
+        assertEquals("Ana, Clara", editions(item, "Ana, Paula").single().book.author)
+    }
+
     @Test fun separatesOnlyExplicitlyCreditedContributors() {
         val item = JSONObject("""{"entries":[{"title":"O jardim","contributors":[
             {"role":"Translator","name":"Lia"},{"role":"Ilustração","name":"Paula"},
             {"role":"Support","name":"Rui"}]}]}""")
         val book = editions(item, "Ana, Lia, Paula, Rui").single().book
         assertEquals("Ana, Rui", book.author)
+        assertNull(book.otherCredits)
         assertEquals("Lia", book.translator)
         assertEquals("Paula", book.illustrator)
         assertEquals("Ana, Lia", editions(JSONObject("""{"entries":[{"title":"O jardim"}]}"""),
