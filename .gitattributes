@@ -2,3 +2,5 @@ gradlew text eol=lf
 gradlew.bat text eol=crlf
 *.jar binary
 *.ttf binary
+# Keep the license assets identical inside APKs built from Windows and Unix checkouts.
+app/src/main/assets/licenses/*.txt text eol=lf
