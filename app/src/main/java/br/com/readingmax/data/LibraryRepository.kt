@@ -98,6 +98,7 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
     suspend fun resolveLegacyCover(expected: Book, accept: Boolean) = db.withTransaction {
         if (!expected.hasUnconfirmedCover || dao.book(expected.id)?.book != expected) throw LibraryConflict(Issue.OUTDATED)
         val url = if (accept) expected.coverUrl.replace("-M.jpg", "-L.jpg") else ""
+        db.artwork().clearFace(expected.id, Face.FRONT)
         dao.saveBook(BookRow(expected.copy(coverUrl = url)))
     }
 

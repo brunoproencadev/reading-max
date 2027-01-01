@@ -9,6 +9,10 @@ import br.com.readingmax.data.Issue
 import br.com.readingmax.data.Catalog
 import br.com.readingmax.data.LibraryConflict
 import br.com.readingmax.data.LibraryRepository
+import br.com.readingmax.data.EditionArtworkRow
+import br.com.readingmax.data.artwork.EditionImage
+import br.com.readingmax.data.editionResolver
+import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.Library
 import br.com.readingmax.domain.Plan
 import br.com.readingmax.domain.Reading
@@ -30,6 +34,11 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
     var privateWidgets by mutableStateOf(widgetSettings.getBoolean(HIDE_BOOKS, false))
         private set
     private var refresh: Job? = null
+    internal val artwork = ArtworkQueue(app, viewModelScope) { state.value?.let(::refreshWidgets) }
+
+    internal fun selectArtwork(book: Book, row: EditionArtworkRow, image: EditionImage, done: () -> Unit) {
+        save(done) { app.editionResolver().choose(book, row, image) }
+    }
 
     fun setWidgetPrivacy(hidden: Boolean) {
         privateWidgets = hidden
@@ -65,6 +74,7 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
                 .catch { error = R.string.load_error }
                 .collect {
                     state.value = it
+                    artwork.update(it.books)
                     refreshWidgets(it)
                 }
         }

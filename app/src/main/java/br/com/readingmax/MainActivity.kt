@@ -73,34 +73,36 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            ReadingTheme(dark) {
-                Surface(color = MaterialTheme.colorScheme.background) {
-                    Box(
-                        Modifier.fillMaxSize().safeDrawingPadding(),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        val current = library
-                        Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
-                            when {
-                                current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                                current.plan == null -> PlanEditor(current, model, time.toLocalDate(), ::finish) {
-                                    BackupControls(current, model)
-                                }
-                                else -> ReaderNavigation(current, model, time, widgetTarget) { widgetTarget = null }
-                            }
-                        }
-                        model.error?.let { message ->
-                            val retry = message == R.string.load_error
-                            AlertDialog(
-                                onDismissRequest = { if (!retry) model.dismissError() },
-                                title = { Text(stringResource(if (retry) R.string.app_name else R.string.error_title)) },
-                                text = { Text(stringResource(message)) },
-                                confirmButton = {
-                                    TextButton(onClick = { if (retry) model.observe() else model.dismissError() }) {
-                                        Text(stringResource(if (retry) R.string.retry else R.string.close))
+            CompositionLocalProvider(LocalArtworkQueue provides model.artwork) {
+                ReadingTheme(dark) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        Box(
+                            Modifier.fillMaxSize().safeDrawingPadding(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            val current = library
+                            Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
+                                when {
+                                    current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                                    current.plan == null -> PlanEditor(current, model, time.toLocalDate(), ::finish) {
+                                        BackupControls(current, model)
                                     }
-                                },
-                            )
+                                    else -> ReaderNavigation(current, model, time, widgetTarget) { widgetTarget = null }
+                                }
+                            }
+                            model.error?.let { message ->
+                                val retry = message == R.string.load_error
+                                AlertDialog(
+                                    onDismissRequest = { if (!retry) model.dismissError() },
+                                    title = { Text(stringResource(if (retry) R.string.app_name else R.string.error_title)) },
+                                    text = { Text(stringResource(message)) },
+                                    confirmButton = {
+                                        TextButton(onClick = { if (retry) model.observe() else model.dismissError() }) {
+                                            Text(stringResource(if (retry) R.string.retry else R.string.close))
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }

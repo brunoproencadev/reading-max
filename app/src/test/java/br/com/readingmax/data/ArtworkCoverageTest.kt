@@ -50,6 +50,8 @@ class ArtworkCoverageTest {
         assertEquals(21, coverage.withoutFront)
         assertEquals(21, coverage.withoutSpine)
         assertEquals(1, coverage.both)
+        assertEquals(5, coverage.manual)
+        assertEquals(0, coverage.automatic)
         assertEquals(1, coverage.missingDigital)
         assertEquals(23, coverage.pending.size)
         assertTrue(coverage.pending.none { it.book.id == books[0].id })

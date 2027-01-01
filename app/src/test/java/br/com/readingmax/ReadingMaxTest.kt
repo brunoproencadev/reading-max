@@ -36,6 +36,12 @@ class ReadingMaxTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val repository get() = (compose.activity.application as ReadingApplication).repository
 
+    @org.junit.Before fun keepNetworkOptIn() {
+        compose.runOnIdle {
+            androidx.lifecycle.ViewModelProvider(compose.activity)[LibraryViewModel::class.java].artwork.pause()
+        }
+    }
+
     @After fun closeDatabase() {
         val app = compose.activity.application as ReadingApplication
         compose.activityRule.scenario.close()
@@ -114,7 +120,16 @@ class ReadingMaxTest {
         await("Sem lombada · 1")
         await("Com as duas · 0")
         click("Confirmar edição")
-        await("O vale dos girassóis")
+        await("Título, autor ou ISBN")
+        compose.onNode(hasSetTextAction() and hasText("Título, autor ou ISBN")).assertTextContains("O vale dos girassóis")
+        enter("Título, autor ou ISBN", "978-65-6005-016-7")
+        click("Buscar")
+        await("O Sobrinho do Mago")
+        val id = runBlocking { repository.snapshot().books.single().id }
+        click("É esta edição")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().books.single().isbn == "9786560050167" } }
+        assertEquals(id, runBlocking { repository.snapshot().books.single().id })
+        assertEquals(ReadingStatus.READING, runBlocking { repository.snapshot().volumes.single().reading.status })
     }
 
     private fun onboard() {

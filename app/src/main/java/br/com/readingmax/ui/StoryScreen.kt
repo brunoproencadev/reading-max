@@ -14,6 +14,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
+import br.com.readingmax.LocalArtworkQueue
+import br.com.readingmax.data.Artwork
+import br.com.readingmax.data.forStory
+import br.com.readingmax.data.fetchImage
 import br.com.readingmax.domain.*
 import android.content.Intent
 import android.graphics.Bitmap
@@ -47,7 +51,13 @@ fun StoryScreen(book: Book, reading: Reading, name: String, back: () -> Unit, ad
         name.takeIf { signed && it.isNotBlank() },
         reading.finishedOn?.takeIf { date }?.let { LocalDate.ofEpochDay(it).label() },
     ).joinToString("  ·  ")
-    val art = rememberArtwork(book, 1536)
+    val original = rememberArtwork(book, 1536)
+    val offline = LocalArtworkQueue.current?.paused == true
+    val art = key(original, offline) {
+        produceState<Artwork?>(null) {
+            value = original?.forStory(book) { context.fetchImage(it, 1536, offline) }
+        }.value
+    }
     val hasCover = art?.front != null
     val options = StoryOptions(night, cover && hasCover, title, reading.rating.takeIf { rating }, phrase.trim(), signature, opening)
     val empty = art != null && !options.cover && !options.title
@@ -129,7 +139,7 @@ fun StoryScreen(book: Book, reading: Reading, name: String, back: () -> Unit, ad
             Text(stringResource(R.string.story_size))
         }
         if (art != null && !hasCover) {
-            Hint(stringResource(R.string.story_no_cover))
+            Hint(stringResource(if (original?.front != null) R.string.art_display_only else R.string.story_no_cover))
             Secondary(R.string.add_cover, addCover)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

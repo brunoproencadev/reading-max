@@ -47,6 +47,29 @@ private fun distance(a: Int, b: Int) = abs(Color.red(a) - Color.red(b)) +
 private fun Match.sameArtwork(other: Match): Boolean =
     signature.indices.sumOf { distance(signature[it], other.signature[it]) } < 120 * signature.size
 
+// The catalogue can license a jacket for display without permitting a Story.
+// A separate permitted source must match both the exact ISBN and the artwork.
+internal suspend fun Artwork.forStory(book: Book, fetch: suspend (EditionImage) -> Bitmap?): Artwork {
+    val safe = if (spineImage?.exportable == false) copy(spine = null, spineImage = null, spineOrigin = null) else this
+    val source = frontImage ?: return safe
+    if (source.exportable) return safe
+    val reference = front?.inspect(source)
+    if (reference != null && source.isbn == book.isbn && book.format == Format.PRINT) {
+        for (candidate in book.coverCandidates()) {
+            if (candidate.url == source.url) continue
+            val image = candidate.asImage(book.isbn)
+            if (!image.exportable) continue
+            val bitmap = try { fetch(image) } catch (_: IOException) { null } ?: continue
+            val result = bitmap.inspect(image) ?: continue
+            if (result.image.type == ImageType.FRONT && abs(reference.ratio - result.ratio) < .055f &&
+                reference.sameArtwork(result)) {
+                return safe.copy(front = bitmap, origin = candidate.origin, frontImage = image)
+            }
+        }
+    }
+    return safe.copy(front = null, origin = null, frontImage = null)
+}
+
 internal fun Bitmap.usableImage(): Boolean {
     if (width < 12 || height < 96) return false
     val grid = signature()

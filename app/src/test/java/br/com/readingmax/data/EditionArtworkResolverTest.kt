@@ -38,6 +38,31 @@ class EditionArtworkResolverTest {
 
     @After fun close() = db.close()
 
+    @Test fun sharingOnlyUsesAnEligibleSourceOfTheSameCoverAndChecksEachFaceSeparately() = runBlocking {
+        val art = Artwork(front = bitmap(), spine = bitmap(24), origin = item.origin,
+            spineOrigin = side.origin, frontImage = item, spineImage = side)
+        assertFalse(item.exportable)
+        val different = art.forStory(book) { bitmap(color = Color.BLUE) }
+        assertNull(different.front)
+        assertNull(different.spine)
+        val fromLibrary = art.forStory(book) { bitmap() }
+        assertEquals(CoverOrigin.ISBN, fromLibrary.origin)
+        assertNotNull(fromLibrary.front)
+        assertNull(fromLibrary.spine)
+        val photo = art.copy(frontImage = null, origin = CoverOrigin.PHOTO, spineImage = side.copy(social = true))
+        assertEquals(photo, photo.forStory(book) { error("Do not query for a photo") })
+    }
+
+    @Test fun legacyDecisionReplacesAnOldNegativeResultOnlyForTheFront() = runBlocking {
+        val existing = book.copy(coverUrl = "https://covers.openlibrary.org/b/id/987-M.jpg?default=false")
+        repo.saveBook(existing, reading)
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider { ImageSet() }), { null })
+        service.resolve(existing, Artwork())
+        val spine = db.artwork().forBook(existing.id).single { it.face == Face.SPINE }
+        repo.resolveLegacyCover(existing, true)
+        assertEquals(listOf(spine), db.artwork().forBook(existing.id))
+    }
+
     @Test fun retriesAndRejectsPlaceholdersAndOtherVolumesWhileFallingThroughSources() = runBlocking {
         repo.saveBook(book, reading)
         val wrong = item.copy(isbn = "9788525406798")

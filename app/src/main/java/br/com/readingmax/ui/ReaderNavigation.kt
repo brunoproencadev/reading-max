@@ -112,7 +112,13 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 }
             }
             composable("images") {
-                CoverageScreen(library.books, back, { open("editBook/$it") }, { open("artwork/$it") })
+                CoverageScreen(library.books, model.artwork, back, { open("identify/$it") }, { open("artwork/$it") })
+            }
+            composable("identify/{id}") { route ->
+                val book = library.byBook[route.arguments?.getString("id")]
+                if (book != null) IdentifyScreen(book, model.catalog, back) { selected ->
+                    model.save(back) { identify(book, selected) }
+                } else MissingItem(back)
             }
             composable("explore") {
                 ExploreScreen(library, ::catalog, detail, ::choose)
@@ -147,6 +153,7 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 val book = library.byBook[route.arguments?.getString("id")]
                 if (book != null) {
                     ArtworkScreen(book, back,
+                        choose = { row, image, done -> model.selectArtwork(book, row, image, done) },
                         resolve = { accept -> model.save { resolveLegacyCover(book, accept) } },
                         change = { face, image, done -> model.save(done) { setPhoto(book, face, image) } },
                     )

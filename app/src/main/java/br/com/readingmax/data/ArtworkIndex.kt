@@ -50,4 +50,7 @@ interface ArtworkIndex {
 
     @Query("DELETE FROM edition_artwork WHERE bookId = :id")
     suspend fun clear(id: String)
+
+    @Query("DELETE FROM edition_artwork WHERE bookId = :id AND face = :face")
+    suspend fun clearFace(id: String, face: Face)
 }
