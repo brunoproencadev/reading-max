@@ -113,6 +113,8 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
             else -> book.copy(frontPhoto = old.frontPhoto, spinePhoto = old.spinePhoto)
         }
         if (photo != null) updated = updated.withPhoto(photo.face, file)
+        if (old != null && (old.isbn != updated.isbn || old.format != updated.format ||
+                old.coverUrl != updated.coverUrl)) db.artwork().clear(book.id)
         dao.saveBook(BookRow(updated))
         dao.saveReading(ReadingRow(reading.withStatus(reading.status)))
         listOfNotNull(old?.frontPhoto, old?.spinePhoto).filterNot { it == updated.frontPhoto || it == updated.spinePhoto }

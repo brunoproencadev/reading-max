@@ -61,16 +61,17 @@ class PlanConverters {
 
 @Database(
     entities = [BookRow::class, ReadingRow::class, SessionRow::class, TimerRow::class,
-        PlanRow::class, PreferenceRow::class, EntryRow::class, AttemptRow::class],
-    version = 6,
+        PlanRow::class, PreferenceRow::class, EntryRow::class, AttemptRow::class, EditionArtworkRow::class],
+    version = 7,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
-        AutoMigration(from = 5, to = 6)],
+        AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
     exportSchema = true,
 )
-@TypeConverters(PlanConverters::class)
+@TypeConverters(PlanConverters::class, ImageConverters::class)
 abstract class ReadingDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
+    abstract fun artwork(): ArtworkIndex
 }
 
 @Dao

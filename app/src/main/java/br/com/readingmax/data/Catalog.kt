@@ -1,6 +1,7 @@
 package br.com.readingmax.data
 
 import br.com.readingmax.domain.Book
+import br.com.readingmax.domain.catalogCoverPattern
 import br.com.readingmax.domain.normalizeIsbn
 import br.com.readingmax.domain.searchKey
 import kotlinx.serialization.Serializable
@@ -21,13 +22,13 @@ import org.json.JSONObject
 @Serializable
 data class CatalogHit(val book: Book, val work: String? = null, val edition: String? = null)
 
-private fun JSONArray?.objects(): List<JSONObject> =
+internal fun JSONArray?.objects(): List<JSONObject> =
     (0 until (this?.length() ?: 0)).mapNotNull { this?.optJSONObject(it) }
 
 private fun JSONArray?.strings(): List<String> =
     (0 until (this?.length() ?: 0)).mapNotNull { (this?.opt(it) as? String)?.trim()?.takeIf(String::isNotBlank) }
 
-private fun JSONObject.text(key: String) = (opt(key) as? String).orEmpty().trim().take(500)
+internal fun JSONObject.text(key: String) = (opt(key) as? String).orEmpty().trim().take(500)
 private fun JSONObject.values(key: String) = optJSONArray(key).strings()
 private fun yearOf(raw: String) = Regex("\\b[12][0-9]{3}\\b").find(raw)?.value?.toIntOrNull()
 private fun Int.extent() = takeIf { it in 1..1_000_000 }
@@ -105,6 +106,7 @@ internal fun brazilianHit(json: JSONObject, isbn: String): CatalogHit? {
         title = json.text("title"), author = json.values("authors").joinToString(", ").take(500),
         isbn = isbn, publisher = json.text("publisher"), length = json.optInt("page_count").extent(),
         year = json.optInt("year").takeIf { it in 1..9999 },
+        coverUrl = json.text("cover_url").takeIf { catalogCoverPattern.matches(it) && "-L.jpg" in it }.orEmpty(),
         source = "BrasilAPI",
     ).withPublisherCredits())
 }

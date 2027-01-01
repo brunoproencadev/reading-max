@@ -34,6 +34,9 @@ internal fun coverSourceText(art: Artwork?) = stringResource(when (art?.origin) 
     CoverOrigin.PUBLISHER -> R.string.art_publisher
     CoverOrigin.ISBN -> R.string.art_isbn
     CoverOrigin.EDITION -> R.string.art_edition
+    CoverOrigin.BAU -> R.string.art_bau
+    CoverOrigin.BRASIL -> R.string.art_brasil
+    CoverOrigin.GOOGLE -> R.string.art_google
     null -> if (art == null) R.string.art_loading else R.string.art_none
 })
 

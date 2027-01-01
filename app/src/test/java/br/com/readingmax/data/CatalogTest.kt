@@ -66,6 +66,16 @@ class CatalogTest {
         assertNull(brazilianHit(brazil, "9788525406798"))
     }
 
+    @Test fun brazilianCatalogPreservesOnlyExactApprovedCoverReferences() {
+        val record = JSONObject("""{"isbn":"9788535914115","title":"Leite derramado"}""")
+        fun reference(url: String) = brazilianHit(record.put("cover_url", url), "9788535914115")!!.book
+        val trusted = "https://covers.openlibrary.org/b/id/10558903-L.jpg?default=false"
+        assertEquals(trusted, reference(trusted).coverUrl)
+        assertEquals("", reference("https://covers.openlibrary.org.evil.example/b/id/1-L.jpg").coverUrl)
+        assertEquals("", reference("https://covers.openlibrary.org/b/isbn/9788525406798-L.jpg").coverUrl)
+        assertEquals("", reference("https://covers.openlibrary.org/b/id/789-M.jpg?default=false").coverUrl)
+    }
+
     @Test fun preservesNamesWhenTheEditionIsTheOnlySourceOfAuthorship() {
         val item = JSONObject("""{"entries":[{"title":"O jardim","contributors":[
             {"role":"Author","name":"Ana"},{"role":"Autora","name":"Clara"},

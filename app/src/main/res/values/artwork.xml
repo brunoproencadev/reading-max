@@ -16,6 +16,9 @@
     <string name="front">Capa</string>
     <string name="spine">Lombada</string>
     <string name="art_photo">Capa · Minha foto</string>
+    <string name="art_bau">Capa · BAU</string>
+    <string name="art_brasil">Capa · BrasilAPI</string>
+    <string name="art_google">Capa · Google Books</string>
     <string name="art_publisher">Capa · HarperCollins Brasil</string>
     <string name="art_edition">Capa · Edição na Open Library</string>
     <string name="art_isbn">Capa · ISBN na Open Library</string>

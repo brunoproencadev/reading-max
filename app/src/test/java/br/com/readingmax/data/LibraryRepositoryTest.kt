@@ -119,6 +119,25 @@ class LibraryRepositoryTest {
         assertNull(edition.otherCredits)
     }
 
+    @Test fun migrateV6KeepsBooksPhotosAndProgressAndStartsWithAnEmptyArtworkIndex() = runBlocking {
+        val side = newId()
+        legacyDatabase(6) { db ->
+            db.execSQL("""INSERT INTO books (id,title,author,format,length,isbn,publisher,year,language,genre,owned,
+                coverUrl,source,addedAt,spinePhoto) VALUES (?, 'O vale', 'Ana', 'PRINT', 160, '9788525406798',
+                '', NULL, '', '', 1, 'https://covers.openlibrary.org/b/id/123-L.jpg?default=false', 'Open Library',
+                123, ?)""", arrayOf(book.id, side))
+            db.execSQL("INSERT INTO readings VALUES (?, ?, 'READING', 42, 45, NULL, NULL, '')",
+                arrayOf(reading.id, book.id))
+        }
+        val current = repository.snapshot().next!!
+        assertEquals(side, current.book.spinePhoto)
+        assertEquals(42, current.position)
+        assertEquals(CoverOrigin.EDITION, current.book.coverCandidates().first().origin)
+        val sql = database.openHelper.readableDatabase
+        assertEquals(7, sql.version)
+        sql.query("SELECT * FROM edition_artwork").use { assertEquals(0, it.count) }
+    }
+
     @Test fun oldLibraryKeepsProgressAndLegacyArtworkNeedsConfirmation() = runBlocking {
         val legacy = "https://covers.openlibrary.org/b/id/123-M.jpg?default=false"
         legacyDatabase(3) { sqlite ->

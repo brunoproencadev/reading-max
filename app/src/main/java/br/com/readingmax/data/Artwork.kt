@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-enum class CoverOrigin { PHOTO, PUBLISHER, EDITION, ISBN }
+enum class CoverOrigin { PHOTO, PUBLISHER, EDITION, ISBN, BAU, BRASIL, GOOGLE }
 
 data class Artwork(val front: Bitmap? = null, val spine: Bitmap? = null, val origin: CoverOrigin? = null)
 internal data class CoverCandidate(val origin: CoverOrigin, val url: String)
