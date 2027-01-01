@@ -10,6 +10,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,8 +86,11 @@ fun Canvas.drawJacket(book: Book, serif: Typeface, sans: Typeface) {
 @Composable
 fun BookCover(book: Book, modifier: Modifier = Modifier, art: Artwork? = rememberArtwork(book, 384, spineEdge = null)) {
     val front = art?.front
-    Box(modifier.aspectRatio(2f / 3f), contentAlignment = Alignment.Center) {
-        if (front != null) {
+    val source = coverSourceText(art)
+    Box(modifier.aspectRatio(2f / 3f).semantics { stateDescription = source }, contentAlignment = Alignment.Center) {
+        if (art == null) {
+            Spacer(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(1.dp)))
+        } else if (front != null) {
             Image(front.asImageBitmap(), null, contentScale = ContentScale.Fit,
                 modifier = Modifier.aspectRatio(front.width.toFloat() / front.height).shadow(3.dp, RoundedCornerShape(1.dp)))
         } else {

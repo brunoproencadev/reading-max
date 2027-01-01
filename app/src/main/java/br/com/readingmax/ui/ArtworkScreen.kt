@@ -21,7 +21,9 @@ internal fun rememberArtwork(book: Book, frontEdge: Int, spineEdge: Int? = front
     key(book.frontPhoto, book.spinePhoto, book.coverUrl, book.isbn, frontEdge, spineEdge) {
         val context = LocalContext.current
         val art by produceState<Artwork?>(null) {
-            value = context.loadArtwork(book, frontEdge, spineEdge = spineEdge)
+            val decoded = context.loadArtwork(book, frontEdge, spineEdge = spineEdge)
+            // Publish completed images together before the frame that redraws the shelf.
+            withFrameNanos { value = decoded }
         }
         art
     }

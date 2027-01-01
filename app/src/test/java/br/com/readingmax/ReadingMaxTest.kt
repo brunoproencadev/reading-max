@@ -48,6 +48,15 @@ class ReadingMaxTest {
         compose.waitForIdle()
     }
 
+    private fun awaitCovers(photos: Int, missing: Int = 0) {
+        val available = compose.onAllNodes(hasStateDescription("Capa · Minha foto"), useUnmergedTree = true)
+        val unconfirmed = compose.onAllNodes(hasStateDescription("Sem capa confirmada"), useUnmergedTree = true)
+        compose.waitUntil(6000) {
+            available.fetchSemanticsNodes().size == photos && unconfirmed.fetchSemanticsNodes().size == missing
+        }
+        compose.waitForIdle()
+    }
+
     private fun click(text: String) {
         await(text)
         compose.onNodeWithText(text).performScrollTo().performClick()
@@ -194,6 +203,7 @@ class ReadingMaxTest {
         val measured = runBlocking { repository.snapshot() }.forecast(java.time.LocalDate.now())!!
         await("De ${measured.low} a ${measured.high} livros")
         compose.onNodeWithText("Confiança inicial", substring = true).assertExists()
+        awaitCovers(photos = 1)
         capture("plano-medido")
         click("Editar plano")
         enter("Minutos por dia", "40")
@@ -373,6 +383,7 @@ class ReadingMaxTest {
         await("Ao salvar, este livro passará para Lendo.")
         compose.activityRule.scenario.recreate()
         await("Dom Casmurro")
+        awaitCovers(photos = 1)
         capture("resumo-livro")
         compose.onNodeWithText("Abrir o registro também salva o plano.").performScrollTo()
         capture("resumo-registro")
@@ -566,12 +577,7 @@ class ReadingMaxTest {
         }
         tab("Estante")
         await("9 na estante")
-        fun awaitPhotos() {
-            val photos = compose.onAllNodes(hasStateDescription("Capa · Minha foto"), useUnmergedTree = true)
-            compose.waitUntil(6_000) { photos.fetchSemanticsNodes().size == 9 }
-            compose.waitForIdle()
-        }
-        awaitPhotos()
+        awaitCovers(photos = 9)
         capture("estante-fotos")
         compose.onAllNodesWithContentDescription("O Leão", substring = true).onFirst().performClick()
         await("Capa · Minha foto")
@@ -580,19 +586,24 @@ class ReadingMaxTest {
         compose.onNodeWithContentDescription("Ver em 3D").assertExists()
         capture("livro-frente")
         icon("Voltar")
-        click("Mista")
-        compose.waitUntil(5000) {
-            compose.onAllNodes(hasText("Mista") and (isSelected() or isOn())).fetchSemanticsNodes().isNotEmpty()
+        fun selectView(view: String) {
+            click(view)
+            compose.waitUntil(5000) {
+                compose.onAllNodes(hasText(view) and isSelected()).fetchSemanticsNodes().isNotEmpty()
+            }
+            awaitCovers(photos = 9)
         }
+        selectView("Mista")
         assertEquals(ShelfView.MIXED, runBlocking { repository.snapshot().shelf.view })
-        awaitPhotos()
         capture("estante-mista")
-        click("Lombadas")
-        compose.waitUntil(5000) {
-            compose.onAllNodes(hasText("Lombadas") and isSelected()).fetchSemanticsNodes().isNotEmpty()
-        }
-        awaitPhotos()
+        selectView("Lombadas")
         capture("estante-lombadas")
+        // Repartition the rows repeatedly. Every visible book must leave its loading state.
+        repeat(3) {
+            selectView("Capas")
+            selectView("Mista")
+            selectView("Lombadas")
+        }
         click("Lista")
         await("Dom Casmurro")
         assertEquals(9, runBlocking { repository.snapshot().books.size })
@@ -621,20 +632,15 @@ class ReadingMaxTest {
         capture("guia-livro")
         icon("Voltar")
         await("Leitura de hoje")
+        awaitCovers(photos = 1)
         capture("guia-hoje")
         tab("Estante")
         await("6 na estante")
-        fun loaded() {
-            val photos = compose.onAllNodes(hasStateDescription("Capa · Minha foto"), useUnmergedTree = true)
-            compose.waitUntil(6000) { photos.fetchSemanticsNodes().size == 5 }
-            compose.onAllNodes(hasStateDescription("Sem capa confirmada"), useUnmergedTree = true).assertCountEquals(1)
-            compose.waitForIdle()
-        }
-        loaded()
+        awaitCovers(photos = 5, missing = 1)
         capture("guia-estante")
         click("Mista")
         compose.waitUntil(5000) { compose.onAllNodes(hasText("Mista") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
-        loaded()
+        awaitCovers(photos = 5, missing = 1)
         capture("guia-mista")
         runBlocking {
             repository.updatePreferences {
@@ -642,7 +648,7 @@ class ReadingMaxTest {
             }
         }
         compose.waitUntil(5000) { compose.onAllNodes(hasText("Capas") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
-        loaded()
+        awaitCovers(photos = 5, missing = 1)
         capture("guia-noturna")
         compose.onNodeWithContentDescription(first.title, substring = true).performClick()
         await("Capa · Minha foto")
@@ -972,6 +978,7 @@ class ReadingMaxTest {
         tab("Revisar agora")
         await("Ver resposta")
         compose.onNodeWithText("A vizinha de Clara.").assertDoesNotExist()
+        awaitCovers(photos = 0, missing = 1)
         capture("revisao")
         click("Ver resposta")
         compose.onNodeWithText("A vizinha de Clara.").assertExists()
