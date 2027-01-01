@@ -6,7 +6,7 @@
     <string name="catalog_confirm">Adicionar à estante</string>
     <string name="catalog_personal">Minha leitura</string>
     <string name="catalog_no_edition">Sugestão sem edição definida. Você pode escolher um exemplar agora ou guardar o título para depois.</string>
-    <string name="catalog_note">A busca pode consultar a Open Library e a BrasilAPI. As capas vêm da edição na Open Library ou da ficha da editora. Suas fotos ficam no aparelho.</string>
+    <string name="catalog_note">Só a busca digitada ou confirmada é enviada ao BAU, à Open Library e à BrasilAPI. As fotos ficam no aparelho.</string>
     <string name="catalog_manual">Cadastrar manualmente</string>
     <string name="catalog_error">Não foi possível consultar o catálogo. Verifique a conexão ou faça o cadastro manual.</string>
     <string name="catalog_none">Nenhuma edição encontrada. Tente outro título ou digite o ISBN.</string>

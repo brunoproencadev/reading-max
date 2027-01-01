@@ -34,6 +34,7 @@ class CatalogFlowTest {
     private val catalog = Catalog(OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         val body = when (request.url.encodedPath) {
+            "/v1/works/editions" -> """{"results":[]}"""
             "/search.json" -> """{"docs":[{"key":"/works/OL1W","title":"O vale","author_name":["Ana"],
                 "editions":{"docs":[{"key":"/books/OL222M","title":"O vale","publisher":["Rio"],"isbn":["9780306406157"]}]}}]}"""
             "/books/OL222M.json" -> """{"key":"/books/OL222M","title":"O vale","number_of_pages":336,
@@ -52,6 +53,31 @@ class CatalogFlowTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Resultados").fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
         compose.onNodeWithText(text).performClick()
+    }
+
+    @Test fun newBookSearchWaitsOnceForABrazilianEditionAndSkipsDuplicateIsbns() = kotlinx.coroutines.runBlocking {
+        var calls = 0
+        val service = Catalog(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val reply = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+            val body = when (request.url.encodedPath) {
+                "/search.json" -> """{"docs":[]}"""
+                "/v1/works/editions" -> {
+                    if (++calls == 1) return@addInterceptor reply.code(503).message("Pending")
+                        .header("Retry-After", "1").body("""{"error":"SearchPending"}""".toResponseBody()).build()
+                    """{"results":[{"work":{"credits":[{"name":"Ana","role":"A01"}]},"editions":[
+                        {"isbn":"9788535914115","title":"O vale","product_form":"BA"},
+                        {"isbn":"9788535914115","title":"Duplicado","product_form":"BA"}]}]}"""
+                }
+                else -> error("Unexpected request")
+            }
+            reply.code(200).message("OK").body(body.toResponseBody()).build()
+        }.build())
+        val hit = service.search("O vale").single()
+        assertEquals("9788535914115", hit.book.isbn)
+        assertEquals("Ana", hit.book.author)
+        assertEquals(listOf(hit), service.search("O vale"))
+        assertEquals(2, calls)
     }
 
     @Test fun photoNeedsApprovalAndCanBeReframedWithoutChangingTheChosenFace() {

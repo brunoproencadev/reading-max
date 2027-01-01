@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -122,6 +123,23 @@ class Catalog(
 
     suspend fun search(text: String): List<CatalogHit> {
         val query = text.trim()
+        var unavailable = false
+        val first = try { primarySearch(query) } catch (_: IOException) {
+            unavailable = true
+            emptyList()
+        }
+        val isbn = normalizeIsbn(query)
+        if (isbn != null && first.isNotEmpty()) return first
+        val regional = try { regional(query, isbn, null) } catch (failure: IOException) {
+            if (first.isEmpty()) throw failure
+            emptyList()
+        }
+        if (unavailable && regional.isEmpty()) throw IOException("Catalog unavailable")
+        val known = first.map { it.book.isbn }.toSet()
+        return first + regional.filterNot { it.book.isbn in known }
+    }
+
+    private suspend fun primarySearch(query: String): List<CatalogHit> {
         require(query.length in 1..200)
         val isbn = normalizeIsbn(query)
         val verified = publisherMatches(query)
@@ -152,20 +170,12 @@ class Catalog(
         val isbn = normalizeIsbn(query)
         val verified = publisherMatches(query).filter { it.book.format == original.format }
         if (isbn != null && verified.isNotEmpty()) return verified
-        val url = if (isbn == null) "$BAU/works/editions".toHttpUrl().newBuilder()
-            .addQueryParameter("q", query).addQueryParameter("size", "8").build()
-        else "$BAU/editions?isbn=$isbn".toHttpUrl()
         var unavailable = false
         val regional = try {
-            cached("$url|${original.format}") {
-                val response = fetch(url)
-                val nested = if (isbn == null) response else JSONObject().put("results",
-                    JSONArray().put(JSONObject().put("editions", response.optJSONArray("results"))))
-                bauHits(nested, original.format).filter { isbn == null || it.book.isbn == isbn }
-            }
+            regional(query, isbn, original.format)
         } catch (_: IOException) { unavailable = true; emptyList() }
         val other = if (original.format != Format.PRINT || (isbn != null && regional.isNotEmpty())) emptyList()
-            else try { search(query) } catch (e: IOException) {
+            else try { primarySearch(query) } catch (e: IOException) {
                 if (regional.isEmpty() && verified.isEmpty()) throw e
                 emptyList()
             }
@@ -178,6 +188,25 @@ class Catalog(
             }
         if (unavailable && results.isEmpty()) throw IOException("No edition service available")
         return results
+    }
+
+    private suspend fun regional(query: String, isbn: String?, format: Format?): List<CatalogHit> {
+        val url = if (isbn == null) "$BAU/works/editions".toHttpUrl().newBuilder()
+            .addQueryParameter("q", query).addQueryParameter("size", "8").build()
+        else "$BAU/editions?isbn=$isbn".toHttpUrl()
+        return cached("$url|$format") {
+            val response = try { fetch(url) } catch (pending: RetryAt) {
+                // A fresh text query can return SearchPending while its index
+                // is built. Wait once, but don't hold the screen for a long quota.
+                val remaining = pending.epochMs - System.currentTimeMillis()
+                if (isbn != null || remaining > 5_000L) throw pending
+                delay(remaining.coerceAtLeast(0L) + 25L)
+                fetch(url)
+            }
+            val nested = if (isbn == null) response else JSONObject().put("results",
+                JSONArray().put(JSONObject().put("editions", response.optJSONArray("results"))))
+            bauHits(nested, format).filter { isbn == null || it.book.isbn == isbn }
+        }
     }
 
     // Search often omits page counts and credits. Only request the selected record.
