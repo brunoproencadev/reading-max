@@ -129,13 +129,19 @@ fun CatalogScreen(
         }, save = confirm)
         return
     }
+    // Keep item count and keys from the same search snapshot for the whole measure pass.
+    val results = hits
+    val waiting = loading
+    val error = failed
+    val earlier = previous
+    val scanned = photo.approved
     LazyColumn(
         Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { PageHeader(stringResource(R.string.add_book), back) }
         if (inPlan) item { Hint(stringResource(R.string.plan_added)) }
-        photo.approved?.let { crop ->
+        scanned?.let { crop ->
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (crop.face == Face.FRONT) R.string.art_scanned_front else R.string.art_scanned_spine),
@@ -162,22 +168,22 @@ fun CatalogScreen(
             Secondary(R.string.catalog_manual) { manual = true }
         }
         item { Hint(stringResource(R.string.catalog_note)) }
-        if (!loading && previous != null) item {
-            Secondary(R.string.catalog_back) { hits = previous; previous = null; failed = false }
+        if (!waiting && earlier != null) item {
+            Secondary(R.string.catalog_back) { hits = earlier; previous = null; failed = false }
         }
         when {
-            loading -> item {
+            waiting -> item {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Hint(stringResource(R.string.catalog_loading))
             }
-            failed -> item { Text(stringResource(R.string.catalog_error), color = MaterialTheme.colorScheme.error) }
-            hits?.isEmpty() == true -> item { Text(stringResource(R.string.catalog_none)) }
-            hits != null -> {
+            error -> item { Text(stringResource(R.string.catalog_error), color = MaterialTheme.colorScheme.error) }
+            results?.isEmpty() == true -> item { Text(stringResource(R.string.catalog_none)) }
+            results != null -> {
                 item {
                     Section(stringResource(R.string.catalog_results))
                     Hint(stringResource(R.string.catalog_hint))
                 }
-                items(hits.orEmpty()) { hit ->
+                items(results) { hit ->
                     val book = hit.book
                     val known = library.books.firstOrNull { it.isbn.isNotEmpty() && it.isbn == book.isbn }
                     val open = {
