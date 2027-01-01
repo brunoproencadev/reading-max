@@ -63,6 +63,13 @@ class ReadingMaxTest {
         compose.waitForIdle()
     }
 
+    private fun awaitShelfImages(count: Int) {
+        val loaded = hasStateDescription("Capa · Minha foto") or hasStateDescription("Sem capa confirmada") or
+            hasStateDescription("Lombada provisória") or hasStateDescription("Lombada da edição")
+        compose.waitUntil(6000) { compose.onAllNodes(loaded, useUnmergedTree = true).fetchSemanticsNodes().size == count }
+        compose.waitForIdle()
+    }
+
     private fun click(text: String) {
         await(text)
         compose.onNodeWithText(text).performScrollTo().performClick()
@@ -77,6 +84,43 @@ class ReadingMaxTest {
     private fun icon(label: String) {
         compose.onNodeWithContentDescription(label).performScrollTo().performClick()
         compose.waitForIdle()
+    }
+
+    private fun chooseView(view: String) {
+        icon("Organizar estante")
+        click(view)
+        tab("Fechar")
+        compose.waitUntil(5000) { compose.onAllNodes(hasText(view) and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "pt-rBR-w360dp-h740dp-xhdpi")
+    fun narrowSpinesOfferAllTitlesAndKeepAnIndividualChoiceAfterRotation() {
+        seedBooks(9)
+        tab("Estante")
+        chooseView("Mista")
+        icon("Organizar estante")
+        click("Agrupar por leitura")
+        tab("Fechar")
+        await("Lendo")
+        capture("mista-360")
+        compose.onAllNodesWithContentDescription("Escolher livro na prateleira", substring = true)
+            .onFirst().performClick()
+        val book = runBlocking { repository.snapshot().orderedShelf[1].book }
+        icon("Posição de ${book.title}")
+        click("Destacar capa")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.facing[book.id] == Facing.COVER } }
+        RuntimeEnvironment.setFontScale(1.65f)
+        compose.activityRule.scenario.recreate()
+        await("Lendo")
+        chooseView("Lista")
+        icon("Posição de ${book.title}")
+        click("Exibir lombada")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.facing[book.id] == Facing.SPINE } }
+        val state = runBlocking { repository.snapshot() }
+        assertEquals(ShelfView.MIXED, state.shelf.view)
+        assertEquals(true, state.shelf.groupByReading)
+        assertEquals(9, state.books.size)
     }
 
     private fun seedBooks(count: Int = 1) {
@@ -114,7 +158,7 @@ class ReadingMaxTest {
     @Test fun showsMissingFacesForAnExistingCopyAndCanIdentifyItInPlace() {
         seedBooks()
         tab("Estante")
-        icon("Filtros")
+        icon("Organizar estante")
         click("Completar imagens da estante")
         await("Sem capa · 1")
         await("Sem lombada · 1")
@@ -489,7 +533,7 @@ class ReadingMaxTest {
         assertEquals(14_400L, library.insights(Period.ALL, java.time.LocalDate.now()).time)
         assertEquals(true, library.forecast(java.time.LocalDate.now())?.measured)
         tab("Estante")
-        click("Lista")
+        chooseView("Lista")
         await("Concluído · Nota 4 de 5")
     }
 
@@ -615,16 +659,15 @@ class ReadingMaxTest {
         capture("livro-frente")
         icon("Voltar")
         fun selectView(view: String) {
-            click(view)
-            compose.waitUntil(5000) {
-                compose.onAllNodes(hasText(view) and isSelected()).fetchSemanticsNodes().isNotEmpty()
-            }
-            awaitCovers(photos = 9)
+            chooseView(view)
+            awaitShelfImages(9)
         }
         selectView("Mista")
         assertEquals(ShelfView.MIXED, runBlocking { repository.snapshot().shelf.view })
         capture("estante-mista")
         selectView("Lombadas")
+        compose.onAllNodes(hasStateDescription("Lombada provisória"), useUnmergedTree = true)
+            .onFirst().assertExists()
         capture("estante-lombadas")
         // Repartition the rows repeatedly. Every visible book must leave its loading state.
         repeat(3) {
@@ -632,7 +675,7 @@ class ReadingMaxTest {
             selectView("Mista")
             selectView("Lombadas")
         }
-        click("Lista")
+        chooseView("Lista")
         await("Dom Casmurro")
         assertEquals(9, runBlocking { repository.snapshot().books.size })
     }
@@ -666,9 +709,8 @@ class ReadingMaxTest {
         await("6 na estante")
         awaitCovers(photos = 5, missing = 1)
         capture("guia-estante")
-        click("Mista")
-        compose.waitUntil(5000) { compose.onAllNodes(hasText("Mista") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
-        awaitCovers(photos = 5, missing = 1)
+        chooseView("Mista")
+        awaitShelfImages(6)
         capture("guia-mista")
         runBlocking {
             repository.updatePreferences {
@@ -723,20 +765,20 @@ class ReadingMaxTest {
         tab("Estante")
         await("132 na estante")
         val list = compose.onNode(hasScrollToIndexAction())
-        list.performScrollToIndex(44)
+        list.performScrollToNode(hasContentDescription("Volume 1,", substring = true))
         compose.onNodeWithContentDescription("Volume 1,", substring = true).assertExists()
         list.performScrollToIndex(0)
-        click("Lombadas")
+        chooseView("Lombadas")
         compose.waitUntil(5000) {
             compose.onAllNodes(hasText("Lombadas") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
         list.performScrollToNode(hasContentDescription("Volume 1,", substring = true))
         list.performScrollToIndex(0)
-        click("Lista")
+        chooseView("Lista")
         compose.waitUntil(5000) {
             compose.onAllNodes(hasText("Lista") and (isSelected() or isOn())).fetchSemanticsNodes().isNotEmpty()
         }
-        list.performScrollToIndex(133)
+        list.performScrollToNode(hasText("Volume 1"))
         tab("Volume 1")
         await("Seu progresso")
         await("Capa · Minha foto")
@@ -748,13 +790,13 @@ class ReadingMaxTest {
         tab("Estante")
         await("9 na estante")
         capture("estante")
-        click("Lombadas")
+        chooseView("Lombadas")
         compose.waitUntil(5000) {
             compose.onAllNodes(hasText("Lombadas") and (isSelected() or isOn())).fetchSemanticsNodes().isNotEmpty()
         }
         compose.waitForIdle()
         capture("lombadas")
-        click("Lista")
+        chooseView("Lista")
         icon("Buscar na estante")
         enter("Título, autor ou ISBN", "mare")
         await("Tempo de maré")
@@ -766,12 +808,12 @@ class ReadingMaxTest {
     @Test fun customShelfDesignAndOrderStayAfterRecreation() {
         seedBooks(9)
         tab("Estante")
-        icon("Filtros")
+        icon("Organizar estante")
         click("Carvalho claro")
         tab("Fechar")
         await("9 na estante")
         capture("carvalho")
-        icon("Filtros")
+        icon("Organizar estante")
         click("Biblioteca noturna")
         click("Minha ordem")
         tab("Fechar")
@@ -780,7 +822,7 @@ class ReadingMaxTest {
         val first = runBlocking { repository.snapshot().orderedShelf.first().book }
         icon("Mover ${first.title} para baixo")
         compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.positions.isNotEmpty() } }
-        click("Lombadas")
+        chooseView("Lombadas")
         compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.view == ShelfView.SPINES } }
         compose.activityRule.scenario.recreate()
         await("Organizar livros")
@@ -865,7 +907,7 @@ class ReadingMaxTest {
         runBlocking { repository.setPhoto(books.last(), Face.SPINE,
             Bitmap.createBitmap(60, 400, Bitmap.Config.ARGB_8888)) }
         tab("Estante")
-        icon("Filtros")
+        icon("Organizar estante")
         click("Completar imagens da estante")
         await("Sem capa · 3")
         await("Sem lombada · 2")
@@ -1065,9 +1107,10 @@ class ReadingMaxTest {
         tab("Estante")
         await("6 na estante")
         capture("android-8")
-        val firstTab = compose.onNodeWithText("Capas").getUnclippedBoundsInRoot()
-        val lastTab = compose.onNodeWithText("Lista").getUnclippedBoundsInRoot()
-        assertEquals(firstTab.top, lastTab.top)
+        compose.onNodeWithText("Capas").assertIsDisplayed()
+        chooseView("Lista")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("O vale dos girassóis"))
+        compose.onNodeWithText("O vale dos girassóis").assertIsDisplayed()
         val icon = compose.activity.getDrawable(R.mipmap.ic_launcher)!!
         val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
         icon.setBounds(0, 0, 512, 512)
@@ -1101,7 +1144,9 @@ class ReadingMaxTest {
         tab("Estante")
         await("9 na estante")
         capture("tablet")
-        click("Lombadas")
+        chooseView("Mista")
+        capture("mista-tablet")
+        chooseView("Lombadas")
         icon("Buscar na estante")
         enter("Título, autor ou ISBN", "tempo")
         compose.onNodeWithContentDescription("Tempo de maré", substring = true).performClick()

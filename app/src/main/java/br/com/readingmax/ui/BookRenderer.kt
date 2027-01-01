@@ -117,11 +117,20 @@ private fun Canvas.binding(book: Book, image: Bitmap?, base: Int, w: Float, font
                 textSize = min(86f, w * .72f)
                 color = if (Color.luminance(base) < .18f) 0xfffffaed.toInt() else 0xff0e1d15.toInt()
             }
-            val text = TextUtils.ellipsize(book.title, label, H - 130f, TextUtils.TruncateAt.END)
+            val text = TextUtils.ellipsize(book.title, label, H - 108f, TextUtils.TruncateAt.END)
             save()
-            translate(w / 2f, 65f)
+            translate(w / 2f, 54f)
             rotate(90f)
             drawText(text.toString(), 0f, -(label.ascent() + label.descent()) / 2f, label)
+            val free = H - 156f - label.measureText(text.toString())
+            if (book.author.isNotBlank() && free > 245f) {
+                label.textSize *= .72f
+                label.typeface = fonts.sans
+                label.fontVariationSettings = "'wght' 500"
+                label.textAlign = Paint.Align.RIGHT
+                val author = TextUtils.ellipsize(book.author, label, free, TextUtils.TruncateAt.END)
+                drawText(author.toString(), H - 108f, -(label.ascent() + label.descent()) / 2f, label)
+            }
             restore()
         }
     }
@@ -172,8 +181,9 @@ private fun Canvas.groundShadow(geometry: BookProjection, pose: BookPose, paint:
     }
     val face = geometry.front
     if (!hero) {
-        ellipse(rect.centerX() + h * .025f, rect.centerY(), w * .86f, h * .69f, 60)
-        ellipse(rect.right, rect.centerY(), h * .072f, h * .60f, 49)
+        val side = pose == BookPose.SPINE
+        ellipse(rect.centerX() + h * .016f, rect.centerY(), max(w * .84f, h * .115f), h * .59f, if (side) 32 else 54)
+        ellipse(rect.right, rect.centerY(), h * .065f, h * .52f, if (side) 32 else 48)
     }
     ellipse(rect.centerX() + .04f * w, rect.bottom, w * .79f, h * (if (hero) .05f else .024f), 80)
     fun contact(face: BookFace) {

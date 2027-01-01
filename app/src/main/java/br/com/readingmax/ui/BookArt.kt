@@ -132,17 +132,17 @@ internal fun InspectBook(book: Book, art: Artwork?) {
 @Composable
 internal fun ShelfBook(book: Book, spine: Boolean, height: Dp) {
     val edge = with(LocalDensity.current) { height.roundToPx().coerceIn(1, 768) }
-    // At 81 degrees the front occupies a narrow strip. Keep the spine legible.
     val art = rememberArtwork(book, if (spine) minOf(edge, 192) else edge, spineEdge = edge)
     val context = LocalContext.current
     val fonts = remember(context) { BookFonts(context) }
     val pose = if (spine) BookPose.SPINE else BookPose.COVER
-    val source = coverSourceText(art)
-    Canvas(Modifier.fillMaxWidth().height(height).semantics { stateDescription = source }) {
-        val inset = (if (spine) 1f else 5f).dp.toPx()
-        val h = size.height
-        val trim = (book.title.hashCode().ushr(1) % 11) / 100f
-        val bounds = android.graphics.RectF(inset, h * trim, size.width - inset, h)
+    val source = when {
+        !spine || art == null -> coverSourceText(art)
+        art.spine == null -> stringResource(R.string.shelf_label)
+        else -> stringResource(R.string.shelf_original)
+    }
+    Canvas(Modifier.fillMaxSize().semantics { stateDescription = source }) {
+        val bounds = android.graphics.RectF(0f, 0f, size.width, size.height)
         if (!bounds.isEmpty) drawContext.canvas.nativeCanvas.drawVolume(book, art ?: Artwork(), bounds, pose, fonts)
     }
 }

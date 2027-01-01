@@ -1,56 +1,71 @@
 package br.com.readingmax.ui
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import br.com.readingmax.R
-import br.com.readingmax.domain.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import br.com.readingmax.LocalArtworkQueue
+import br.com.readingmax.R
+import br.com.readingmax.data.EditionArtworkRow
+import br.com.readingmax.data.Face
+import br.com.readingmax.data.PhotoFiles
+import br.com.readingmax.domain.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-private val ShelfView.label get() = when (this) {
-    ShelfView.COVERS -> R.string.covers
-    ShelfView.MIXED -> R.string.mixed
-    ShelfView.SPINES -> R.string.spines
-    ShelfView.LIST -> R.string.as_list
+private val ReadingStatus.groupLabel get() = when (this) {
+    ReadingStatus.READING, ReadingStatus.WISHLIST -> label
+    ReadingStatus.FINISHED -> R.string.shelf_finished
+    ReadingStatus.PAUSED -> R.string.shelf_paused
+    ReadingStatus.DROPPED -> R.string.shelf_dropped
 }
 
-private val ShelfOrder.label get() = when (this) {
-    ShelfOrder.RECENT -> R.string.recent_order
-    ShelfOrder.ADDED -> R.string.added_order
-    ShelfOrder.TITLE -> R.string.title_order
-    ShelfOrder.AUTHOR -> R.string.author_order
-    ShelfOrder.MANUAL -> R.string.manual_order
+private fun Volume.measurements(photos: Map<String, Float>, rows: List<EditionArtworkRow>): ShelfItem {
+    val front = rows.firstOrNull { it.face == Face.FRONT && it.isbn == book.isbn && it.selection.selected != null }
+    val side = rows.firstOrNull { it.face == Face.SPINE && it.isbn == book.isbn }
+    val original = side?.takeIf { it.selection.selected != null }
+    val coverPhoto = photos[book.frontPhoto]
+    val spinePhoto = photos[book.spinePhoto]
+    return ShelfItem(this, frontRatio = coverPhoto ?: front?.ratio, spineRatio = spinePhoto ?: original?.ratio,
+        depthRatio = side?.ratio, hasFront = coverPhoto != null || front != null,
+        hasSpine = spinePhoto != null || original != null)
 }
 
-private val ShelfTheme.label get() = when (this) {
-    ShelfTheme.WALNUT -> R.string.walnut
-    ShelfTheme.OAK -> R.string.oak
-    ShelfTheme.NIGHT -> R.string.night_library
+// Read the JPEG headers off the UI thread. Reordering or filtering never decodes the collection.
+@Composable
+private fun photoRatios(books: List<Book>): Map<String, Float>? {
+    val context = LocalContext.current
+    val ids = remember(books) { books.flatMap { listOfNotNull(it.frontPhoto, it.spinePhoto) }.toSet() }
+    if (ids.isEmpty()) return emptyMap()
+    return key(ids) {
+        val dimensions by produceState<Map<String, Float>?>(null) {
+            value = withContext(Dispatchers.IO) {
+                val files = PhotoFiles(context)
+                ids.mapNotNull { id -> files.ratio(id)?.let { id to it } }.toMap()
+            }
+        }
+        dimensions
+    }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShelfScreen(
     library: Library,
@@ -67,52 +82,32 @@ fun ShelfScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var filters by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var picker by remember { mutableStateOf<List<Volume>?>(null) }
     val volumes = remember(library, query, status, owned) {
         library.orderedShelf.filter {
             (status == null || it.reading.status == status) && (!owned || it.book.owned) && it.book.matches(query)
         }
     }
-    if (filters) AlertDialog(
-        onDismissRequest = { filters = false },
-        title = { Text(stringResource(R.string.filters)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                TextButton(onClick = { filters = false; images() }) {
-                    Text(stringResource(R.string.complete_images))
-                }
-                Section(stringResource(R.string.shelf_theme))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ShelfTheme.entries.forEach { option ->
-                        Choice(stringResource(option.label), option == shelf.theme) { update { copy(theme = option) } }
-                    }
-                }
-                Section(stringResource(R.string.sort_by))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ShelfOrder.entries.forEach { option ->
-                        Choice(stringResource(option.label), option == shelf.order) { update { copy(order = option) } }
-                    }
-                }
-                Section(stringResource(R.string.status))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (listOf(null) + ReadingStatus.entries).forEach { option ->
-                        Choice(stringResource(option?.label ?: R.string.all), option == status) { status = option }
-                    }
-                }
-                SwitchRow(stringResource(R.string.only_owned), owned) { owned = it }
-            }
-        },
-        confirmButton = { TextButton(onClick = { filters = false }) { Text(stringResource(R.string.close)) } },
-    )
-    ShelfWall(shelf.theme) {
-        val width = maxWidth - 40.dp
-        val slots = ((width / 49.dp).toInt()).coerceAtLeast(2)
-        val units = if (mode == ShelfView.COVERS) slots / 2 * 2 else slots
-        val covers = when (mode) {
-            ShelfView.COVERS -> List(units / 2) { true }
-            ShelfView.MIXED -> if (units < 4) listOf(true) else listOf(true) + List(units - 4) { false } + true
-            else -> List(units) { false }
+    val photos = photoRatios(library.books)
+    val records = LocalArtworkQueue.current?.index.orEmpty()
+    if (filters) OrganizeShelf(shelf, status, owned, { status = it }, { owned = it }, images, { filters = false }, update)
+    picker?.let { RowPicker(it, { picker = null }, open) { id -> selected = id } }
+    library.byBook[selected]?.let { book ->
+        FacePicker(book, shelf.facing[book.id] ?: Facing.AUTO, { selected = null }) { face ->
+            update { withFacing(book.id, face).copy(view = ShelfView.MIXED) }
         }
-        val bookHeight = (width / units * 3.05f).coerceIn(136.dp, 197.dp)
+    }
+    ShelfWall(shelf.theme) {
+        val width = (maxWidth - 40.dp).value
+        val groups = remember(volumes, shelf, width, photos, records) {
+            shelf.groups(volumes).map { group ->
+                val rows = if (mode == ShelfView.LIST || photos == null) emptyList() else layoutShelf(
+                    group.volumes.map { it.measurements(photos, records[it.book.id].orEmpty()) }, width, shelf,
+                )
+                group to rows
+            }
+        }
         LazyColumn(
             Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -124,9 +119,24 @@ fun ShelfScreen(
                             searching = !searching
                             if (!searching) query = ""
                         }
-                        ActionIcon(R.drawable.ic_tune, R.string.filters) { filters = !filters }
+                        ActionIcon(R.drawable.ic_tune, R.string.organize_shelf) { filters = true }
                     }
                     ActionIcon(R.drawable.ic_add, R.string.add_book, add)
+                }
+                if (library.books.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Hint(listOfNotNull(
+                            stringResource(R.string.book_count, volumes.size), status?.let { stringResource(it.label) },
+                            if (owned) stringResource(R.string.only_owned) else null,
+                        ).joinToString(" · "), Modifier.weight(1f))
+                        Row(Modifier.heightIn(min = 48.dp).selectable(true, role = Role.Button) { filters = true },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val ink = MaterialTheme.colorScheme.primary
+                            Text(stringResource(mode.label), style = MaterialTheme.typography.labelLarge, color = ink)
+                            Icon(painterResource(R.drawable.ic_back), null, Modifier.rotate(-90f).size(16.dp), tint = ink)
+                        }
+                    }
                 }
             }
             if (library.books.isEmpty()) {
@@ -141,81 +151,84 @@ fun ShelfScreen(
                 return@LazyColumn
             }
             if (searching) item { Field(query, R.string.search_books) { query = it } }
-            item {
-                Hint(listOfNotNull(
-                    stringResource(R.string.book_count, volumes.size), status?.let { stringResource(it.label) },
-                    if (owned) stringResource(R.string.only_owned) else null,
-                ).joinToString(" · "))
-                FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    ShelfView.entries.forEach { option ->
-                        val selected = option == mode
-                        val ink = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
-                        Box(
-                            Modifier.selectable(selected, role = Role.Tab) { update { copy(view = option) } }
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .drawBehind {
-                                    if (selected) {
-                                        val y = size.height - 2.dp.toPx()
-                                        drawLine(ink, Offset(0f, y), Offset(size.width, y), 3.dp.toPx())
-                                    }
-                                }
-                                .padding(horizontal = 6.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(stringResource(option.label), color = ink, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-                if (manual && volumes.size > 1) {
-                    if (mode == ShelfView.LIST) Hint(stringResource(R.string.move_hint))
-                    else TextButton(onClick = { update { copy(view = ShelfView.LIST) } }) {
-                        Icon(painterResource(R.drawable.ic_list), null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.arrange_shelf))
-                    }
+            if (manual && volumes.size > 1) item {
+                if (mode == ShelfView.LIST) Hint(stringResource(R.string.move_hint))
+                else TextButton(onClick = { update { copy(view = ShelfView.LIST) } }) {
+                    Icon(painterResource(R.drawable.ic_list), null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.arrange_shelf))
                 }
             }
-            when {
-                volumes.isEmpty() -> item { Text(stringResource(R.string.no_match)) }
-                mode == ShelfView.LIST -> itemsIndexed(volumes, key = { _, item -> item.book.id }) { index, volume ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            BookLine(volume.book, volume) { open(volume.book.id) }
-                        }
-                        if (manual && volumes.size > 1) Column {
-                            for (step in listOf(-1, 1)) {
-                                val adjacent = volumes.getOrNull(index + step)
-                                val label = if (step < 0) R.string.move_up else R.string.move_down
-                                IconButton(enabled = adjacent != null, onClick = {
-                                    if (adjacent != null) update { swap(library.volumes, volume.book.id, adjacent.book.id) }
-                                }) {
-                                    Icon(painterResource(R.drawable.ic_arrow_up), stringResource(label, volume.book.title),
-                                        Modifier.rotate(if (step < 0) 0f else 180f))
+            if (volumes.isEmpty()) item { Text(stringResource(R.string.no_match)) }
+            if (photos == null && mode != ShelfView.LIST) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            for ((group, rows) in groups) {
+                group.status?.let { section ->
+                    item(key = "group-$section") {
+                        Text(stringResource(section.groupLabel), Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                if (mode == ShelfView.LIST) {
+                    itemsIndexed(group.volumes, key = { _, item -> item.book.id }) { index, volume ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                BookLine(volume.book, volume) { open(volume.book.id) }
+                            }
+                            PositionAction(volume.book) { selected = it }
+                            if (manual && group.volumes.size > 1) Column {
+                                for (step in listOf(-1, 1)) {
+                                    val adjacent = group.volumes.getOrNull(index + step)
+                                    val label = if (step < 0) R.string.move_up else R.string.move_down
+                                    IconButton(enabled = adjacent != null, onClick = {
+                                        if (adjacent != null) update { swap(library.volumes, volume.book.id, adjacent.book.id) }
+                                    }) {
+                                        Icon(painterResource(R.drawable.ic_arrow_up), stringResource(label, volume.book.title),
+                                            Modifier.rotate(if (step < 0) 0f else 180f))
+                                    }
                                 }
                             }
                         }
+                        HorizontalDivider()
                     }
-                    HorizontalDivider()
-                }
-                else -> items(volumes.chunked(covers.size), key = { it.first().book.id }) { row ->
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
-                        row.forEachIndexed { index, volume ->
-                            val book = volume.book
-                            val cover = covers[index]
-                            val description = stringResource(R.string.book_label, book.title,
-                                book.author.ifBlank { stringResource(R.string.unknown_author) }, stringResource(volume.reading.status.label))
-                            Box(Modifier.weight(if (cover) 2f else 1f).semantics { contentDescription = description }
-                                .clickable(role = Role.Button,
-                                    onClickLabel = stringResource(R.string.open_detail)) { open(book.id) },
-                                contentAlignment = Alignment.BottomCenter) {
-                                ShelfBook(book, !cover, bookHeight)
-                            }
-                        }
-                        val remaining = covers.drop(row.size).sumOf { if (it) 2.0 else 1.0 }.toFloat()
-                        if (remaining > 0) Spacer(Modifier.weight(remaining))
-                    }
+                } else items(rows, key = { "row-${it.books.first().volume.book.id}" }) { row ->
+                    ShelfBooks(row, open, { selected = it }, { picker = row.books.map { it.volume } })
                     Plank(shelf.theme)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShelfBooks(row: ShelfRow, open: (String) -> Unit, position: (String) -> Unit, pick: () -> Unit) {
+    val choose = stringResource(R.string.shelf_pick, row.books.size)
+    val single = row.books.singleOrNull()?.volume?.book
+    val tap: () -> Unit = { if (single == null) pick() else open(single.id) }
+    val currentTap by rememberUpdatedState(tap)
+    val narrow = if (!row.needsPicker) Modifier else Modifier
+        .semantics {
+            if (single == null) contentDescription = choose
+            onClick { tap(); true }
+        }
+        .pointerInput(row) { detectTapGestures { currentTap() } }
+    Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(row.height.dp).then(narrow)) {
+        for (slot in row.books) key(slot.volume.book.id) {
+            val book = slot.volume.book
+            val title = stringResource(R.string.book_label, book.title,
+                book.author.ifBlank { stringResource(R.string.unknown_author) }, stringResource(slot.volume.reading.status.label))
+            val faceAction = stringResource(R.string.shelf_position, book.title)
+            val detail = stringResource(R.string.open_detail)
+            val interaction = if (slot.width < 48f) Modifier.semantics(mergeDescendants = true) {
+                onClick(detail) { open(book.id); true }
+                onLongClick(faceAction) { position(book.id); true }
+            } else Modifier.combinedClickable(
+                role = Role.Button, onClickLabel = detail, onClick = { open(book.id) },
+                onLongClickLabel = faceAction,
+                onLongClick = if (book.format == Format.PRINT) ({ position(book.id) }) else null,
+            )
+            Box(Modifier.align(Alignment.BottomStart).offset(x = slot.x.dp).size(slot.width.dp, slot.height.dp)
+                .then(interaction).semantics { contentDescription = title }) {
+                ShelfBook(book, !slot.cover, slot.height.dp)
             }
         }
     }
@@ -267,8 +280,8 @@ private fun Backdrop(theme: ShelfTheme, dark: Boolean) {
 
 @Composable
 private fun Plank(theme: ShelfTheme) {
-    Canvas(Modifier.fillMaxWidth().height(19.dp)) {
-        val bottom = 8.dp.toPx()
+    Canvas(Modifier.fillMaxWidth().height(15.dp)) {
+        val bottom = 6.dp.toPx()
         val wood = when (theme) {
             ShelfTheme.WALNUT -> listOf(Color(0xFFAD7B54), Color(0xFF80543C), Color(0xFF563728))
             ShelfTheme.OAK -> listOf(Color(0xFFEABF85), Color(0xFFC79052), Color(0xFF91623A))
@@ -277,7 +290,7 @@ private fun Plank(theme: ShelfTheme) {
         drawRect(Brush.verticalGradient(listOf(Color(0x68200E06), Color.Transparent)))
         for (x in listOf(.09f, .91f)) {
             val edge = size.width * x
-            val inner = edge + (if (x < .5) 16.dp.toPx() else -16.dp.toPx())
+            val inner = edge + (if (x < .5) 12.dp.toPx() else -12.dp.toPx())
             drawPath(Path().apply {
                 moveTo(edge, bottom)
                 lineTo(inner, bottom)

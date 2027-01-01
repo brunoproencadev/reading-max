@@ -37,22 +37,22 @@ internal fun projectBook(
         ?: (if (pages == null) .142f else .045f + .00034f * pages).coerceIn(.076f, .27f)
     val angle = when (pose) {
         BookPose.HERO -> if (binding) 30f else -26f
-        BookPose.COVER -> if (binding) 21f else -19f
-        BookPose.SPINE -> 81f
+        BookPose.COVER -> if (binding) 6f else -6f
+        BookPose.SPINE -> 89.75f
     }
     val yaw = Math.toRadians((angle * tilt).toDouble())
     val pitch = Math.toRadians((when (pose) {
         BookPose.HERO -> if (binding) 1.0 else 4.0
-        BookPose.COVER -> 3.5
-        BookPose.SPINE -> 1.2
+        BookPose.COVER -> .7
+        BookPose.SPINE -> .15
     }) * tilt)
     val c = cos(yaw).toFloat()
     val s = sin(yaw).toFloat()
     val cp = cos(pitch).toFloat()
     val sp = sin(pitch).toFloat()
     val distance = when (pose) {
-        BookPose.SPINE -> 7f
-        BookPose.COVER -> maxOf(4.5f, aspect * 1.6f)
+        BookPose.SPINE -> 46f
+        BookPose.COVER -> maxOf(18f, aspect * 1.6f)
         BookPose.HERO -> maxOf(2.65f, aspect * 1.6f)
     }
     fun vertex(x: Float, y: Float, z: Float): PointF {
@@ -71,11 +71,18 @@ internal fun projectBook(
     val width = corners.maxOf { it.x } - left
     val height = corners.maxOf { it.y } - top
     val scale = min(area.width() / width, area.height() / height)
-    val x = area.centerX() - width * scale / 2f
-    val y = if (pose == BookPose.HERO) area.centerY() - height * scale / 2f else area.bottom - height * scale
-    corners.forEach { it.set(x + (it.x - left) * scale, y + (it.y - top) * scale) }
+    // Shelf slots already include the trim and binding. Decoding a new image must
+    // never move a neighbour, shorten the book or leave a gap at its foot.
+    val bounds = if (pose == BookPose.HERO) RectF(
+        area.centerX() - width * scale / 2f, area.centerY() - height * scale / 2f,
+        area.centerX() + width * scale / 2f, area.centerY() + height * scale / 2f,
+    ) else RectF(area)
+    corners.forEach {
+        it.set(bounds.left + (it.x - left) * bounds.width() / width,
+            bounds.top + (it.y - top) * bounds.height() / height)
+    }
     val side = if (binding) BookFace(back.topLeft, front.topLeft, front.bottomLeft, back.bottomLeft)
         else BookFace(front.topRight, back.topRight, back.bottomRight, front.bottomRight)
     return BookProjection(front, side, BookFace(back.topLeft, back.topRight, front.topRight, front.topLeft),
-        binding, RectF(x, y, x + width * scale, y + height * scale))
+        binding, bounds)
 }

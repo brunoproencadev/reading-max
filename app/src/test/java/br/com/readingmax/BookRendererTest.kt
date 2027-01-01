@@ -18,6 +18,20 @@ import org.robolectric.annotation.GraphicsMode
 class BookRendererTest {
     private val area = RectF(100f, 70f, 740f, 930f)
 
+    @Test fun packedSlotsStayFlushAcrossThumbnailChanges() {
+        for (pose in listOf(BookPose.SPINE, BookPose.COVER)) {
+            val slot = RectF(10f, 5f, if (pose == BookPose.SPINE) 31f else 210f, 305f)
+            for (ratio in listOf(.49f, .66f, .8f)) {
+                val view = projectBook(slot, ratio, 200, .07f, pose)
+                assertEquals(slot.left, view.bounds.left, .01f)
+                assertEquals(slot.right, view.bounds.right, .01f)
+                assertEquals(slot.top, view.bounds.top, .01f)
+                assertEquals(slot.bottom, view.bounds.bottom, .01f)
+                if (pose == BookPose.SPINE) assertTrue(view.side.width > slot.width() * .91f)
+            }
+        }
+    }
+
     @Test fun projectionFitsEveryCornerAndUsesPagesOnlyForUnknownThickness() {
         val thin = projectBook(area, .68f, 80, null, BookPose.HERO)
         val thick = projectBook(area, .68f, 680, null, BookPose.HERO)

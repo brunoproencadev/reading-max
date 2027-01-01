@@ -65,23 +65,30 @@ class PhotoFiles(context: Context) {
         return id
     }
 
+    private fun bounds(file: File): BitmapFactory.Options? {
+        if (file.length() !in 1..6_291_456L) return null
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        try {
+            file.inputStream().use { BitmapFactory.decodeStream(it, null, options) }
+        } catch (_: IOException) { return null }
+        return options.takeIf { it.outWidth in 1..2048 && it.outHeight in 1..2048 }
+    }
+
+    internal fun ratio(id: String): Float? = bounds(file(id))?.run { outWidth.toFloat() / outHeight }
+
     internal fun read(id: String?, edge: Int): Bitmap? {
         require(edge in 1..2048)
         val file = id?.let(::file) ?: return null
-        if (file.length() !in 1..6_291_456L) return null
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        fun decode(): Bitmap? = try {
-            file.inputStream().use { BitmapFactory.decodeStream(it, null, options) }
-        } catch (_: IOException) { null }
-        decode()
+        val options = bounds(file) ?: return null
         val dimension = maxOf(options.outWidth, options.outHeight)
-        if (dimension !in 1..2048) return null
         options.inJustDecodeBounds = false
         options.inSampleSize = 1
         while (dimension / (options.inSampleSize * 2) >= edge) options.inSampleSize *= 2
         // JPEG subsampling only accepts powers of two. Keep the smaller, exact
         // thumbnail instead of retaining an image up to four times its area.
-        val sampled = decode() ?: return null
+        val sampled = try {
+            file.inputStream().use { BitmapFactory.decodeStream(it, null, options) }
+        } catch (_: IOException) { null } ?: return null
         val longest = maxOf(sampled.width, sampled.height)
         if (longest <= edge) return sampled
         val ratio = edge.toFloat() / longest
