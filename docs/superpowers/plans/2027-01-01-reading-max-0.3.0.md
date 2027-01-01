@@ -2,7 +2,7 @@
 
 > Execução futura por etapas com `superpowers:executing-plans`. Cada etapa termina com verificação, Conventional Commit, envio ao GitHub e registro na [issue #3](https://github.com/brunoproencadev/reading-max/issues/3).
 
-**Objetivo.** Fazer a biblioteca mostrar o exemplar que o leitor possui. A correção começa por capa, lombada e composição da vista mista. A mesma edição alimenta estante, detalhe, widgets e Story.
+**Objetivo.** Levar a quantidade de exemplares físicos sem capa ou sem lombada original o mais perto possível de zero, em toda a biblioteca. Recuperar as duas faces de edições já cadastradas e usar o mesmo processo nos novos cadastros. A mesma edição alimenta estante, detalhe, widgets e Story.
 
 **Arquitetura.** Preservar Kotlin, Compose, Room, Coil e RemoteViews. Separar busca de metadados, resolução de arte e composição das prateleiras. Reutilizar as faces do livro entre superfícies, com enquadramento específico para cada uma. Os planos de leitura continuam usando os cálculos locais.
 
@@ -25,19 +25,26 @@
 - Android 8 em diante, interface PT-BR, biblioteca local e atualização em cima da 0.2.0. Foto aprovada e histórico sobrevivem à migração.
 - A mesma coleção contém volumes com ISBNs diferentes. Uma reedição da mesma obra também pode trazer outra arte. Só preencher automaticamente uma face que tenha vínculo comprovado com a edição e com o tipo de imagem.
 - Priorizar serviços que acrescentem capas verificáveis, com consulta sob demanda. Separar permissão para exibir, guardar offline e exportar. Uma imagem da capa disponível para consulta pode ter condições diferentes no arquivo compartilhado.
-- Começar pelos ISBNs brasileiros da amostra e pelos livros já cadastrados. Proteger os dados locais, consultar só ISBN ou texto autorizado pelo leitor, manter credenciais de serviço fora do APK e do Git.
+- Cobrir o acervo inteiro, incluindo os registros anteriores à atualização e livros sem ISBN. Usar ISBNs brasileiros de várias editoras na amostra de teste. Proteger os dados locais, consultar só ISBN ou texto autorizado pelo leitor, manter credenciais de serviço fora do APK e do Git.
 - Preservar frentes e lombadas fotografadas pelo leitor. Um dado manual aprovado tem precedência sobre o catálogo. O JSON atual continua excluindo arquivos de imagem. Valores novos de personalização precisam de padrão compatível com o backup antigo.
 - Refazer a composição e a hierarquia com elementos próprios do Reading Max. As imagens e o vídeo fornecidos servem à revisão local.
 
-## A1. Corrigir Nárnia e medir o catálogo
+## Meta de cobertura
+
+- Exibir na estante o total de **exemplares físicos sem capa**, **sem lombada** e **com ambas as faces confirmadas**. Um exemplar sem nenhuma foto aparece nos dois primeiros totais. Para e-books e audiolivros, acompanhar a falta da arte de frente, pois esses formatos não têm lombada física.
+- Contar uma face como coberta quando houver imagem legível da edição confirmada ou foto aprovada do exemplar. Etiqueta tipográfica, capa genérica, arte de outra edição e imagem ainda em revisão ficam nas pendências.
+- Usar os mesmos exemplares para comparar antes e depois em três momentos. Medir na 0.2.0, após a busca nas fontes e após a confirmação ou captura das pendências. Mostrar quantos foram preenchidos automaticamente, quantos dependeram de foto ou escolha e quantos sobraram, com o motivo por face. Um erro transitório fica em retentativa.
+- O alvo é zero faces faltantes. Uma rodada se encerra com cada pendência pesquisada ou encaminhada para confirmação, retentativa ou foto. Priorizar a próxima fonte pela quantidade de lacunas que ela pode resolver no acervo. A cobertura automática e a cobertura após a importação ou captura são medidas distintas.
+
+## A1. Medir o acervo inteiro e criar os testes de regressão
 
 **Arquivos.** `data/PublisherCatalog.kt`, `data/Catalog.kt`, `data/Artwork.kt`, `CatalogTest.kt` e `app/src/liveCatalog/java/br/com/readingmax/data/LiveCatalogTest.kt`. Os caminhos Kotlin neste plano são relativos a `app/src/main/java/br/com/readingmax/` ou `app/src/test/java/br/com/readingmax/`, conforme o caso.
 
 - [ ] Usar a ficha de *O Sobrinho do Mago*, `9786560050167`, capa dura, 208 páginas. Registrar URL específica de cada face aprovada, idioma, créditos que a editora informar e data da verificação. A consulta direta da ficha por ISBN na Open Library retornou 404 no diagnóstico. A página da editora confirma o ISBN e a variante física. As duas imagens da galeria editorial têm o mesmo conteúdo, com a frente em 1.976 × 3.000 px. A BrasilAPI reconheceu o ISBN e retornou `cover_url: null`. O BAU retornou uma foto de 599 × 599 px em três quartos, com a lombada visível. Tratar a frente editorial e o recorte lateral como candidatos distintos. A foto do BAU pede conferência de legibilidade e das condições de uso antes de virar textura ou sair no Story. [Ficha HarperCollins Brasil](https://harpercollins.com.br/products/as-cronicas-de-narnia-edicao-de-luxo-o-sobrinho-do-mago-cs-lewis) · [Registro via API do BAU](https://meta.kafka.com.br/v1/editions?isbn=9786560050167).
 - [ ] Testar ISBN-10 equivalente, separadores e ISBN de volume vizinho. `9786555114744` continua resolvendo a frente de *O Leão, a Feiticeira e o Guarda-Roupa*. Cada volume restante da coleção entra no mapa somente com foto e ISBN conferidos individualmente. Comparar as duas imagens com a arte da ficha. [Ficha do outro volume](https://harpercollins.com.br/collections/harperkids-educacao-fundamental-1/products/as-cronicas-de-narnia-colecao-de-luxo-o-leao-a-feiticeira-e-o-guarda-roupa-cs-lewis).
-- [ ] Montar uma amostra pública inicial de 24 casos anotados. Incluir os sete da coleção, duas edições de *O Hobbit*, edições brasileiras contemporâneas, livro sem ISBN, título homônimo e formato digital com o mesmo título. Contar acertos de frente e lombada separadamente, falsos positivos, indisponibilidade, erro temporário e casos recuperados de cache. Usar ISBNs conferidos e imagens sintéticas nos testes normais. Deixar o teste de rede opcional.
-- [ ] Atualizar o mapa e testar a resolução no cadastro e em um livro da 0.2.0 com o ISBN exato. Repetir com usuário que já substituiu a foto e com livro sem ISBN. A foto manual é preservada. Para um livro sem ISBN, oferecer **Confirmar edição** sem criar outro exemplar nem mexer no progresso. Registrar a linha de base e o resultado na issue.
-- [ ] Validar com `testDebugUnitTest`, `lintDebug` e teste conectado ao catálogo. Enviar `fix(capas): cobre a edição de luxo de O Sobrinho do Mago`.
+- [ ] Medir os livros existentes antes da atualização. Montar também uma amostra pública inicial de 24 casos anotados com edições brasileiras de editoras variadas, volumes de uma coleção, duas edições de *O Hobbit*, livro sem ISBN, título homônimo e formato digital com o mesmo título. Usar a amostra como regressão de catálogo, com ISBNs conferidos, imagens sintéticas nos testes normais e teste de rede opcional. Registrar acertos por face, falsos positivos, indisponibilidade, erro temporário e resultados recuperados de cache.
+- [ ] Testar a resolução no cadastro e em livros da 0.2.0 de editoras diferentes, incluindo os dois ISBNs de Nárnia. Repetir com usuário que já substituiu a foto e com livro sem ISBN. A foto manual é preservada. Para um livro sem ISBN, oferecer **Confirmar edição** sem criar outro exemplar nem mexer no progresso. Usar o mapa de fichas editoriais para complementar as fontes gerais. Registrar a linha de base e o resultado na issue.
+- [ ] Validar com `testDebugUnitTest`, `lintDebug` e teste conectado ao catálogo. Testar a contagem com livros sem as duas faces, só sem lombada e com imagens sintéticas de fallback. Enviar `feat(capas): mede a cobertura de imagens do acervo`.
 
 ## A2. Resolver capas em múltiplas fontes
 
@@ -56,8 +63,8 @@
 - [ ] Escrever testes para candidato correto, ISBN divergente, thumbnail genérico, erro 429, fonte fora do ar e foto do usuário mais recente que a resposta da consulta. Incluir restauração de backup 0.2.0, com URL Open Library válida ainda resolvível. Um registro de exportação nunca restaura um arquivo de foto ausente.
 - [ ] Implementar a cadeia de candidatos. Ordem inicial para frente é foto e escolha explícita, ficha da editora, edição Open Library, correspondências exatas nas fontes habilitadas, fallback por ISBN. Se duas fontes confiáveis discordarem, apresentar as imagens e a origem para confirmação. Sem ISBN, permitir uma busca sugerida por título, autor, idioma, formato, editora e ano com confirmação explícita.
 - [ ] Respeitar cotas, `Retry-After`, cache negativo de até 24h para ausência confirmada e retentativa para erro transitório. Deduplicar por ISBN, face e origem. Começar com dois carregamentos simultâneos por host ou menos quando o limite exigir. Validar HTTPS e hosts do adaptador, MIME de imagem, dimensões e tamanho antes de decodificar. Cache offline somente nas origens elegíveis. A estante renderiza o que já tem e a busca continua em paralelo.
-- [ ] Adicionar **Buscar capas faltantes** às ações da estante e **Escolher capa** em **Capa e lombada**. Mostrar progresso, cancelar e retomar. Só preencher ausências ou substituições confirmadas. Usar uma revisão da imagem para preservar o recorte se a edição for alterada enquanto a busca está em andamento.
-- [ ] Comparar a amostra do A1 por fonte. Critérios propostos são zero troca silenciosa de edição e ganho de pelo menos 20 pontos percentuais entre os ISBNs verificados que estavam sem frente, ou documentar por fonte por que a meta ficou fora de alcance. Publicar tempo, acertos e lacunas como medição. Enviar `feat(capas): resolve imagens de edições em múltiplas fontes`.
+- [ ] Adicionar **Completar imagens da estante** para consultar as capas e lombadas faltantes de todos os exemplares. Reaplicar a busca a cada novo cadastro e quando o leitor confirmar a edição de um livro antigo. Deduplicar consultas da mesma edição, preencher as faces elegíveis e manter seleção individual de fotos. Mostrar progresso, cancelar e retomar trabalho pendente após perda da rede ou fechamento do app. Usar uma revisão da imagem para preservar o recorte se a edição for alterada durante a busca.
+- [ ] Conferir a amostra do A1 e a fila inteira do acervo. Registrar o ganho exclusivo de cada fonte e o total restante por motivo. Se um catálogo devolver imagens inconclusivas ou vazias, passar às demais fontes e oferecer a próxima ação para cada face pendente. Aceitar zero trocas silenciosas de edição, reprocessar o mesmo acervo sem duplicar exemplares e preservar todas as fotos confirmadas. Enviar `feat(capas): recupera imagens faltantes no acervo inteiro`.
 
 ## A3. Lombadas originais e captura prática
 
@@ -65,8 +72,8 @@
 
 - [ ] Testar que a foto lateral aprovada só muda a face `SPINE`. Verificar troca de edição, recorte após rotação e reabertura no modo avião. Verificar que uma galeria editorial com frente, contracapa e mockup não atribui a face `SPINE` à galeria inteira.
 - [ ] Dar preferência a foto local ou a uma imagem editorial identificada como lombada. Aceitar face lateral isolada de uma foto editorial em perspectiva só após conferência e recorte de quatro cantos, com qualidade legível. A mesma tela aceita fotografar uma lombada direto do detalhe, sem precisar escanear ou editar os metadados. Reaproveitar o seletor, o OCR opcional e a aprovação de recorte.
-- [ ] Oferecer **Adicionar lombada** no menu contextual e um filtro **Sem lombada original**. Para completar vários livros, permitir voltar à lista de pendências com o próximo item já acessível. Ausência de foto mantém a etiqueta neutra na estante e mostra páginas no Story em perspectiva. O detalhe indica **Lombada original**, **Minha foto** ou **Sem foto da lombada**, conforme a origem.
-- [ ] Validar a mesma face offline na estante, no detalhe e no Story em dois ISBNs com a frente parecida. Medir o ganho de lombadas à parte, separando fonte externa de foto adicionada pelo leitor. Enviar `feat(lombadas): mostra a face original e simplifica a captura`.
+- [ ] Na fila **Completar imagens da estante**, mostrar filtros **Sem capa**, **Sem lombada** e **Confirmar edição**. Permitir escolher fotos da galeria ou capturar as faces faltantes em sequência, com recorte, aprovação por exemplar, próximo livro e opção de pular. Se houver uma imagem externa duvidosa, comparar com a ficha do exemplar antes de escolher. Ausência de foto mantém a etiqueta neutra na estante e mostra páginas no Story em perspectiva. O detalhe indica **Lombada original**, **Minha foto** ou **Sem foto da lombada**, conforme a origem.
+- [ ] Validar a mesma face offline na estante, no detalhe e no Story em dois ISBNs com a frente parecida. Exercitar uma fila com ambos os lados faltando, livros parcialmente resolvidos, rotação durante o recorte, pulo e retomada. Ao aprovar uma imagem, tirar apenas aquela face da fila e atualizar os contadores imediatamente. Registrar o número restante por face e por motivo. Enviar `feat(lombadas): mostra a face original e completa as pendências`.
 
 ## B1. Compor a estante mista
 
@@ -124,7 +131,7 @@
 ## D1. Verificar e preparar a entrega
 
 - [ ] Fazer o upgrade do APK 0.2.0 para o próximo build com uma biblioteca de teste realista. Comparar IDs, fotos, histórico, sessões, planos, widgets, leiaute e backup. Rodar `testDebugUnitTest`, `lintDebug`, `assembleDebug` e `assembleDebugAndroidTest` em cópia limpa. Executar `connectedDebugAndroidTest` com o aparelho autorizado.
-- [ ] Conferir 24 casos da matriz e os 11 livros do cenário relatado quando o acervo estiver disponível para teste privado. Registrar só resultados agregados na issue. Reproduzir a miniestante no launcher do aparelho. Medir rolagem, picos de alocação de bitmaps e tempo de preenchimento com 132 registros em modo avião e com rede. Usar a 0.2.0 no mesmo aparelho como referência.
+- [ ] Conferir os 24 casos da matriz e medir a cobertura do acervo inteiro quando estiver disponível para teste privado. Comparar os mesmos exemplares antes e depois, com números separados de frente, lombada e ambas. Registrar só resultados agregados e categorias de pendências na issue. Reproduzir a miniestante no launcher do aparelho. Medir rolagem, picos de alocação de bitmaps e tempo de preenchimento com 132 registros em modo avião e com rede. Usar a 0.2.0 no mesmo aparelho como referência.
 - [ ] Conferir em TalkBack e fonte de 200% se filtros, seleção de livro, edição de plano, ajustes do widget e ações do Story continuam alcançáveis. Comparar claro e escuro em 360, 412 e 600 dp. Usar leitura assistiva também na seleção de posições dos objetos.
 - [ ] Atualizar o guia e as capturas públicas com edições de domínio público ou autorizadas. Conferir assinatura e versão do APK de teste, registrar o SHA-256 e relacionar os resultados por fase. Enviar `docs(android): registra as verificações da versão 0.3.0`.
 
@@ -132,8 +139,8 @@
 
 | Marco | Etapas | Entrega demonstrável |
 | --- | --- | --- |
-| 1 | A1 → A2 | *O Sobrinho do Mago* no mesmo acervo, frente correta, relatório comparativo de cobertura e ação para recuperar capas faltantes. |
-| 2 | A3 → B1 | Lombadas identificadas, livros encostados visualmente, frentes individuais em destaque e mudança de vista sem alterar a ordem. |
+| 1 | A1 → A2 | Cobertura medida no acervo inteiro, busca recuperável para imagens faltantes e atribuição por edição em registros novos e antigos. |
+| 2 | A3 → B1 | Fila para completar as faces físicas restantes, lombadas originais visíveis, livros encostados visualmente e frentes individuais em destaque. |
 | 3 | B2 | Widget reproduzido e corrigido no launcher, incluindo estado privado. A investigação pode começar enquanto os primeiros marcos avançam. |
 | 4 | C1 | Galeria de ambientes e prateleiras com vaso e relógio configuráveis. |
 | 5 | C2 → C3 | Menus e plano redesenhados e exportação de Stories com o acabamento escolhido. |
