@@ -108,7 +108,11 @@ fun BookDetail(
                 TextButton(onClick = artwork) {
                     Icon(painterResource(R.drawable.ic_photo), null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (art != null && art.front == null) R.string.add_cover else R.string.artwork))
+                    Text(stringResource(when {
+                        art != null && art.front == null -> R.string.add_cover
+                        book.format == Format.PRINT -> R.string.artwork
+                        else -> R.string.front
+                    }))
                 }
             }
             HorizontalDivider()

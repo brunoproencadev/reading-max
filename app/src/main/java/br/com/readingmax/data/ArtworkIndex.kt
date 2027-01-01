@@ -15,6 +15,7 @@ data class ImageSelection(
     val selected: EditionImage? = null,
     val options: List<EditionImage> = emptyList(),
     val chosen: Boolean = false,
+    val approvedId: String? = null,
 )
 
 class ImageConverters {

@@ -22,7 +22,7 @@ internal fun interface ArtworkProvider {
 internal class RetryAt(val epochMs: Long) : IOException()
 
 internal fun ReadingApplication.editionResolver(googleKey: String? = null) =
-    EditionArtworkResolver(database, primarySources(), { fetchImage(it, 1024) }, fallbackSources(googleKey))
+    EditionArtworkResolver(database, primarySources(), { fetchImage(it, 1536) }, fallbackSources(googleKey), PhotoFiles(this))
 
 private const val DAY = 86_400_000L
 private const val RETRY = 60_000L
@@ -102,6 +102,7 @@ internal class EditionArtworkResolver(
     private val providers: List<ArtworkProvider>,
     private val fetch: suspend (EditionImage) -> Bitmap?,
     private val fallbacks: List<ArtworkProvider> = emptyList(),
+    private val files: PhotoFiles? = null,
 ) {
     private val index = db.artwork()
 
@@ -241,12 +242,17 @@ internal class EditionArtworkResolver(
         val selected = image.copy(type = type, crop = crop)
         val check = requireNotNull(accepted.inspect(selected))
         require(check.image.type == type)
-        db.withTransaction {
+        suspend fun commit(id: String?) {
             if (db.library().book(book.id)?.book != book || row !in index.forBook(book.id)) {
                 throw LibraryConflict(Issue.OUTDATED)
             }
             index.save(listOf(row.copy(outcome = ImageOutcome.PRESENT,
-                selection = ImageSelection(selected, chosen = true), checkAfter = 0, ratio = check.ratio)))
+                selection = ImageSelection(selected, chosen = true, approvedId = id), checkAfter = 0, ratio = check.ratio)))
+        }
+        if (files == null) db.withTransaction { commit(null) }
+        else LibraryRepository(db, files).changePhotos(BookPhoto(row.face, accepted)) { id ->
+            commit(id)
+            listOfNotNull(row.selection.approvedId)
         }
     }
 }

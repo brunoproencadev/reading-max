@@ -144,12 +144,18 @@ internal suspend fun Context.loadArtwork(
     val rows = if (book.isbn.isBlank()) emptyMap() else app?.database?.artwork()?.forBook(book.id)
         .orEmpty().filter { it.isbn == book.isbn }.associateBy { it.face }
     val sideSource = rows[Face.SPINE]?.selection?.selected?.takeIf { localSpine == null && spineEdge != null }
-    val spine = localSpine ?: sideSource?.let { loadRemote(it, requireNotNull(spineEdge), offline) }
+    val spine = localSpine ?: sideSource?.let {
+        val edge = requireNotNull(spineEdge)
+        photo(rows[Face.SPINE]?.selection?.approvedId, edge) ?: loadRemote(it, edge, offline)
+    }
     val art = Artwork(localFront, spine, localFront?.let { CoverOrigin.PHOTO },
         if (localSpine != null) CoverOrigin.PHOTO else spine?.let { sideSource?.origin }, spineImage = sideSource)
     if (localFront != null) return@withContext art
     val entry = rows[Face.FRONT]
     val source = entry?.selection?.selected
+    if (source != null) photo(entry.selection.approvedId, frontEdge)?.let {
+        return@withContext art.copy(front = it, origin = source.origin, frontImage = source)
+    }
     // Never fall through to an unconfirmed alternative after a conflict or while
     // the reader's explicitly chosen image is unavailable.
     val candidates = when {

@@ -17,6 +17,7 @@ import br.com.readingmax.LocalArtworkQueue
 import br.com.readingmax.data.*
 import br.com.readingmax.LibraryViewModel
 import br.com.readingmax.domain.Book
+import br.com.readingmax.domain.Format
 
 @Composable
 internal fun rememberArtwork(book: Book, frontEdge: Int, spineEdge: Int? = frontEdge): Artwork? {
@@ -96,8 +97,9 @@ internal fun ArtworkScreen(
         val front = face == Face.FRONT
         val image = if (front) art?.front else art?.spine
         if (step == null) {
-            PageHeader(stringResource(R.string.artwork), back)
-            FaceChoice(face) { face = it }
+            val printed = book.format == Format.PRINT
+            PageHeader(stringResource(if (printed) R.string.artwork else R.string.front), back)
+            if (printed) FaceChoice(face) { face = it }
         } else {
             val label = stringResource(if (front) R.string.front else R.string.spine)
             PageHeader(stringResource(R.string.images_step, label, step.number, step.total), back)

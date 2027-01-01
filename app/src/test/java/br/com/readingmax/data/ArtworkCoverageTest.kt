@@ -5,6 +5,9 @@ import android.os.Looper
 import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.Format
 import br.com.readingmax.domain.newId
+import br.com.readingmax.ui.ImageFilter
+import br.com.readingmax.ui.ImageTask
+import br.com.readingmax.ui.sequence
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,6 +22,25 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ArtworkCoverageTest {
+    @Test fun aMixedQueueHasOneTaskPerMissingPhysicalFaceAndOnlyFrontsForDigitalBooks() {
+        val print = editionMatrix.first()
+        val local = Book(title = "Um conto", frontPhoto = newId())
+        val digital = Book(title = "Histórias", format = Format.DIGITAL)
+        val complete = editionMatrix[4]
+        val report = ArtworkCoverage(listOf(
+            BookImages(print, null, false),
+            BookImages(local, CoverOrigin.PHOTO, false),
+            BookImages(digital, null, true),
+            BookImages(complete, CoverOrigin.EDITION, true),
+        ))
+        assertEquals(listOf(ImageTask(print, Face.FRONT), ImageTask(print, Face.SPINE),
+            ImageTask(local, Face.SPINE), ImageTask(digital, Face.FRONT)), report.sequence(ImageFilter.ALL))
+        assertEquals(listOf(print, local), report.sequence(ImageFilter.SIDE).map { it.book })
+        assertEquals(listOf(local, digital), report.pending.filter(ImageFilter.IDENTIFY::includes).map { it.book })
+        assertEquals(2, report.manual)
+        assertEquals(1, report.automatic)
+    }
+
     @Test fun countsOnlyReadableFacesAcrossTheFullCollection() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
         val files = PhotoFiles(app)

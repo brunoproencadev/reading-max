@@ -30,7 +30,7 @@ internal class ArtworkCoverage(val entries: List<BookImages>) {
     val pending = entries.filter { it.incomplete }
     private val sources = entries.flatMap { entry ->
         Face.entries.mapNotNull { face ->
-            val origin = if (face == Face.FRONT) entry.front else entry.side
+            val origin = if (face == Face.FRONT) entry.front else entry.side.takeIf { entry.book.format == Format.PRINT }
             val chosen = entry.records.any { it.face == face && it.selection.chosen }
             origin?.let { it to (it == CoverOrigin.PHOTO || chosen) }
         }
@@ -45,6 +45,6 @@ internal class ArtworkCoverage(val entries: List<BookImages>) {
 internal suspend fun Context.artworkCoverage(books: List<Book>) = ArtworkCoverage(books.map { inspectImages(it) })
 
 internal suspend fun Context.inspectImages(book: Book, records: List<EditionArtworkRow> = emptyList()): BookImages {
-    val art = loadArtwork(book, 240, offline = true, spineEdge = 768)
+    val art = loadArtwork(book, 240, offline = true, spineEdge = 768.takeIf { book.format == Format.PRINT })
     return BookImages(book, art.origin.takeIf { art.front != null }, art.spine != null, records, art.spineOrigin)
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
 import br.com.readingmax.data.*
 import br.com.readingmax.domain.Book
+import br.com.readingmax.domain.Format
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -99,7 +100,9 @@ internal fun CoverageScreen(
                     if (entry.needsEdition) TextButton(onClick = { identify(entry.book.id) }) {
                         Text(stringResource(R.string.identify_action))
                     }
-                    TextButton(onClick = { edit(entry.book.id) }) { Text(stringResource(R.string.artwork)) }
+                    TextButton(onClick = { edit(entry.book.id) }) {
+                        Text(stringResource(if (entry.book.format == Format.PRINT) R.string.artwork else R.string.front))
+                    }
                 }
             }
         }

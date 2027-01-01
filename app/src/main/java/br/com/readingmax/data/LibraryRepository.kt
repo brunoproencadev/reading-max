@@ -76,7 +76,7 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
     }
 
     // Complete the database/file hand-off even if the activity closes during a write.
-    private suspend fun changePhotos(photo: BookPhoto?, change: suspend (String?) -> List<String>) =
+    internal suspend fun changePhotos(photo: BookPhoto?, change: suspend (String?) -> List<String>) =
         withContext(Dispatchers.IO + NonCancellable) {
             val added = photo?.let(photos::write)
             val obsolete = try {
@@ -95,11 +95,13 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
             listOfNotNull(expected.photo(face))
         }
 
-    suspend fun resolveLegacyCover(expected: Book, accept: Boolean) = db.withTransaction {
+    suspend fun resolveLegacyCover(expected: Book, accept: Boolean) = changePhotos(null) {
         if (!expected.hasUnconfirmedCover || dao.book(expected.id)?.book != expected) throw LibraryConflict(Issue.OUTDATED)
         val url = if (accept) expected.coverUrl.replace("-M.jpg", "-L.jpg") else ""
-        db.artwork().clearFace(expected.id, Face.FRONT)
+        val old = db.artwork().forBook(expected.id).firstOrNull { it.face == Face.FRONT }
+        if (accept) db.artwork().clearFace(expected.id, Face.FRONT)
         dao.saveBook(BookRow(expected.copy(coverUrl = url)))
+        if (accept) listOfNotNull(old?.selection?.approvedId) else emptyList()
     }
 
     suspend fun saveBook(book: Book, reading: Reading, photo: BookPhoto? = null) = changePhotos(photo) { file ->
@@ -136,11 +138,15 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
             else -> book.copy(frontPhoto = old.frontPhoto, spinePhoto = old.spinePhoto)
         }
         if (photo != null) updated = updated.withPhoto(photo.face, file)
-        if (old != null && (old.isbn != updated.isbn || old.format != updated.format ||
-                old.coverUrl != updated.coverUrl)) db.artwork().clear(book.id)
+        val oldSelections = if (old != null && (old.isbn != updated.isbn || old.format != updated.format ||
+                old.coverUrl != updated.coverUrl)) {
+            val ids = db.artwork().forBook(book.id).mapNotNull { it.selection.approvedId }
+            db.artwork().clear(book.id)
+            ids
+        } else emptyList()
         dao.saveBook(BookRow(updated))
         dao.saveReading(ReadingRow(reading.withStatus(reading.status)))
-        listOfNotNull(old?.frontPhoto, old?.spinePhoto).filterNot { it == updated.frontPhoto || it == updated.spinePhoto }
+        oldSelections + listOfNotNull(old?.frontPhoto, old?.spinePhoto).filterNot { it == updated.frontPhoto || it == updated.spinePhoto }
     }
 
     private fun Reading.withStatus(status: ReadingStatus) = copy(
@@ -155,9 +161,10 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
             val settings = state.shelf.copy(positions = state.shelf.positions - bookId)
             dao.savePreferences(PreferenceRow(state.preferences.copy(shelf = settings)))
         }
+        val selections = db.artwork().forBook(bookId).mapNotNull { it.selection.approvedId }
         dao.removeBook(bookId)
         val book = state.byBook[bookId]
-        listOfNotNull(book?.frontPhoto, book?.spinePhoto)
+        selections + listOfNotNull(book?.frontPhoto, book?.spinePhoto)
     }
 
     suspend fun startAgain(readingId: String) = db.withTransaction {

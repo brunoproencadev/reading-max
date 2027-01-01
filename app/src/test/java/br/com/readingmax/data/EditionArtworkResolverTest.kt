@@ -38,6 +38,51 @@ class EditionArtworkResolverTest {
 
     @After fun close() = db.close()
 
+    @Test fun approvedCutSurvivesImageCacheEvictionAndIsRemovedWithTheCopy() = runBlocking {
+        val application = app as br.com.readingmax.ReadingApplication
+        val store = application.repository
+        val photos = PhotoFiles(application)
+        val copy = book.copy(frontPhoto = null)
+        store.saveBook(copy, reading, BookPhoto(Face.FRONT, bitmap()))
+        val saved = store.snapshot().books.single()
+        val angle = item.copy(type = ImageType.PERSPECTIVE, review = true)
+        val resolver = EditionArtworkResolver(application.database, listOf(ArtworkProvider {
+            ImageSet(listOf(angle))
+        }), { bitmap(280) }, files = photos)
+        resolver.resolve(saved, Artwork(front = bitmap(), origin = CoverOrigin.PHOTO))
+        val index = application.database.artwork()
+        val pending = index.forBook(saved.id).single { it.face == Face.SPINE }
+        val crop = FaceCrop(listOf(.1f,.04f,.24f,.06f,.24f,.98f,.11f,.95f))
+        resolver.choose(saved, pending, pending.selection.options.single(), crop)
+        // The fake provider never wrote to Coil. This read can only succeed from
+        // the file of the approved cut, independent of a connection or cache.
+        val selection = index.forBook(saved.id).single { it.face == Face.SPINE }.selection
+        val file = photos.file(requireNotNull(selection.approvedId))
+        assertTrue(file.isFile)
+        val art = application.loadArtwork(saved, 720, offline = true)
+        assertNotNull(art.front)
+        assertNotNull(art.spine)
+        assertEquals(CoverOrigin.BAU, art.spineOrigin)
+        assertFalse(requireNotNull(art.spineImage).exportable)
+        store.removeBook(saved.id)
+        assertFalse(file.exists())
+    }
+
+    @Test fun aPaddedCoverCannotBecomeALateralCandidate() = runBlocking {
+        repo.saveBook(book, reading)
+        val flat = bitmap(340).apply {
+            eraseColor(Color.WHITE)
+            android.graphics.Canvas(this).drawRect(77f, 0f, 263f, 280f, android.graphics.Paint().apply {
+                color = Color.BLUE
+            })
+        }
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider { ImageSet(listOf(item)) }), { flat })
+        service.resolve(book, Artwork())
+        val rows = db.artwork().forBook(book.id)
+        assertEquals(ImageType.PADDED_FRONT, rows.first().selection.options.single().type)
+        assertEquals(ImageOutcome.MISSING, rows.last().outcome)
+    }
+
     @Test fun approvingOneLateralCutKeepsTheFrontAndThePermissionAndSurvivesReopening() = runBlocking {
         repo.saveBook(book, reading)
         val angled = item.copy(url = "https://public.kafka.com.br/assets/$isbn/view.png", type = ImageType.PERSPECTIVE)
