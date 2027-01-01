@@ -8,6 +8,9 @@ import kotlinx.serialization.Serializable
 enum class ShelfView { COVERS, MIXED, SPINES, LIST }
 enum class ShelfOrder { RECENT, ADDED, TITLE, AUTHOR, MANUAL }
 enum class ShelfTheme { WALNUT, OAK, NIGHT }
+enum class Facing { AUTO, COVER, SPINE }
+
+data class ShelfGroup(val status: ReadingStatus?, val volumes: List<Volume>)
 
 @Serializable
 data class ShelfSettings(
@@ -15,9 +18,24 @@ data class ShelfSettings(
     val order: ShelfOrder = ShelfOrder.RECENT,
     val theme: ShelfTheme = ShelfTheme.WALNUT,
     val positions: List<String> = emptyList(),
+    val facing: Map<String, Facing> = emptyMap(),
+    val groupByReading: Boolean = false,
 ) {
     fun validate(books: Set<String>) {
         require(positions.size <= books.size && positions.toSet().size == positions.size && books.containsAll(positions))
+        require(books.containsAll(facing.keys))
+    }
+
+    fun withFacing(id: String, face: Facing) =
+        copy(facing = if (face == Facing.AUTO) facing - id else facing + (id to face))
+
+    fun groups(ordered: List<Volume>): List<ShelfGroup> {
+        if (!groupByReading) return listOf(ShelfGroup(null, ordered))
+        val byStatus = ordered.groupBy { it.reading.status }
+        return listOf(ReadingStatus.READING, ReadingStatus.WISHLIST, ReadingStatus.FINISHED,
+            ReadingStatus.PAUSED, ReadingStatus.DROPPED).mapNotNull { status ->
+            byStatus[status]?.let { ShelfGroup(status, it) }
+        }
     }
 
     fun arrange(volumes: List<Volume>): List<Volume> = when (order) {

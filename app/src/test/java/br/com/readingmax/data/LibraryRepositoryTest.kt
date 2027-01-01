@@ -371,6 +371,8 @@ class LibraryRepositoryTest {
         val original = repository.snapshot()
         val shelf = ShelfSettings(ShelfView.SPINES, ShelfOrder.MANUAL, ShelfTheme.NIGHT)
             .swap(original.volumes, books.first().id, books.last().id)
+            .withFacing(books[1].id, Facing.COVER).withFacing(books.first().id, Facing.SPINE)
+            .copy(groupByReading = true)
         repository.updatePreferences { copy(shelf = shelf) }
         database.close()
         open()
@@ -387,6 +389,8 @@ class LibraryRepositoryTest {
         repository.removeBook(books[1].id)
         val after = repository.snapshot()
         assertEquals(listOf(books[2].id, books[0].id), after.shelf.positions)
+        assertEquals(mapOf(books[0].id to Facing.SPINE), after.shelf.facing)
+        assertTrue(after.shelf.groupByReading)
         after.backup().validate(LocalDate.now())
     }
 
