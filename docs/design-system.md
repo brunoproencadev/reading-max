@@ -1,6 +1,6 @@
 # Reading Max — design system e padrões
 
-Base Android Material 3, personalizada pela [identidade visual](brand-guidelines.md). A [galeria visual](../design/index.html) demonstra as decisões e o [JSON de tokens](../design/tokens.json) é a referência implementável. Telas da galeria são conceitos com dados ilustrativos.
+Base Android Material 3, personalizada pela [identidade visual](brand-guidelines.md). Consulte as [telas do Android](../README.md), o [guia de uso](android.md) e os [tokens](../design/tokens.json). A [galeria conceitual](../design/index.html) registra o primeiro estudo visual.
 
 ## Fundamentos
 
@@ -10,8 +10,8 @@ Base Android Material 3, personalizada pela [identidade visual](brand-guidelines
 | Tipografia | Lora para títulos, Source Sans 3 para UI; `sp` responsivo às configurações do sistema |
 | Forma | Campos e chips 12 dp; cartões 16 dp; folhas modais 24 dp; botões com raio 12 dp |
 | Elevação | Tonalidade e borda fina; elevação discreta para modais, prateleiras e livro físico |
-| Iconografia | Material Symbols Outlined/Rounded, 24 dp; rótulo textual para ações principais |
-| Movimento | 150–250 ms em seleção, expansão e transições; até 350 ms em celebração breve; respeitar redução de movimento |
+| Iconografia | Vetores XML de 24 dp, traço arredondado e nomes acessíveis. Usar rótulos nas ações principais. |
+| Movimento | Transições de 150–250 ms e mudança da vista do livro em 290 ms. Respeitar redução de movimento. |
 | Acessibilidade | Alvos 48×48 dp, contraste mínimo 4,5:1 para texto comum e 3:1 para grandes elementos, sem depender da cor, TalkBack e escala até 200% |
 
 ### Tipos de texto
@@ -29,20 +29,20 @@ Base Android Material 3, personalizada pela [identidade visual](brand-guidelines
 
 ### Aplicação de tokens
 
-O conjunto possui níveis de cores primitivas, funções semânticas claras/escuras e aliases de componentes. Mapear `primary`, `onPrimary`, `surface`, `onSurface`, `surfaceVariant`, `outline` e `error` no `ColorScheme` do Material 3; `background`, `accent`, `rating`, `shelf` e `progressTrack` são extensões da marca. O MaterialTheme controla a paleta, tipografia e formas. A estante oferece tema próprio dentro da tela. Os widgets reutilizam valores de tema sem reutilizar composables Compose incompatíveis com Glance. [Material 3](https://developer.android.com/develop/ui/compose/designsystems/material3) · [Glance](https://developer.android.com/develop/ui/compose/glance)
+O [tema Compose](../app/src/main/java/br/com/readingmax/ui/Theme.kt) mapeia as cores semânticas, a tipografia e as formas para o [Material 3](https://developer.android.com/develop/ui/compose/designsystems/material3). Os ambientes da estante têm iluminação própria. Os widgets aplicam a identidade visual nos layouts XML.
 
 Tema por padrão acompanha sistema, com escolha claro/escuro persistida. Evitar sobreposição dinâmica de cores na primeira identidade do produto. Testar contrastes entre fundos e textos em ambos os temas; bordas decorativas suaves não são a única indicação de foco ou estado.
 
 ## Navegação
 
-Quatro destinos persistentes em barra inferior no celular. Em telas largas, adaptar para NavigationRail e layout de detalhe quando couber.
+Quatro destinos na barra inferior. Detalhes, confirmação, leitura e revisão usam a navegação de retorno do Android.
 
 | Destino | Conteúdo |
 |---|---|
 | Hoje | Dia atual, próxima ação, progresso, revisões e cartão de plano |
 | Estante | Estante gráfica/lista, busca, filtros, detalhes e cadastro |
-| Explorar | Recomendações, pesquisa de novos livros e estantes/leitores públicos |
-| Perfil | Histórico, estatísticas, metas, preferências, conta e identidade pública |
+| Explorar | Sugestões do acervo, recomendações locais e pesquisa de livros |
+| Perfil | Histórico, estatísticas, metas, preferências e backup |
 
 O acesso a Planejamento é explícito em Hoje e Perfil. Revisões são acessadas por Hoje e pela leitura correspondente. A ação primária contextual inicia sessão em Hoje, cadastra livro em Estante e abre recomendação em Explorar. O assistente aparece no detalhe de leitura e nas revisões. Antes de uma fase futura estar pronta, esconder destinos sem função ou apresentar conteúdo já entregue; preservar navegação coerente.
 
@@ -54,11 +54,11 @@ flowchart LR
   Estante --> Detalhe[Detalhe do livro]
   Estante --> Cadastro[Adicionar livro / scanner]
   Detalhe --> Sessao
-  Detalhe --> Notas[Notas e assistente]
+  Detalhe --> Notas[Notas e cartões]
   Sessao --> Concluir[Conclusão e avaliação]
   Concluir --> Stories[Prévia para Stories]
   Explorar --> Detalhe
-  Explorar --> Publico[Perfil público]
+  Explorar --> Cadastro
   Perfil --> Plano
   Perfil --> Dados[Estatísticas e configurações]
 ```
@@ -71,62 +71,74 @@ flowchart LR
 | `SecondaryButton` | Borda contrastante, 48 dp, ação alternativa | Foco visível, disabled; texto explicita ação |
 | `TextField` | 56 dp mínimo, label persistente, helper e mensagem | Normal, focus, erro textual, disabled; teclado adequado |
 | `StatusChip` / `FilterChip` | 32 dp visual mínimo, área de toque 48 dp, ícone/check de seleção | Quero ler, lendo, pausado, concluído, abandonado; semântica de seleção |
-| `BookCover` | 2:3 como fallback, aspecto da capa real preservado, raio 4 dp | Loading, capa ausente tipográfica, falha, descrição título/autor |
+| `BookCover` | Área 2:3 com ajuste da imagem inteira e proporção da edição preservada | Reservar espaço ao carregar, informar a origem e usar etiqueta neutra se faltar arte |
+| `InspectBook` | Exemplar grande com mudança de ângulo ao toque | Nome da ação atual e acesso à vista frontal |
 | `ReadingCard` | Capa 72×108 dp, título/autor, progresso, ação principal | Sem plano, em leitura, pausada, concluída; por unidade |
 | `ProgressBar` | 6–8 dp, folha, trilha semântica, valor numérico junto | 0–100%, indeterminado, meta cumprida; semântica percentual |
 | `GoalSummary` | Métrica atual/target, unidade, faixa e origem da previsão quando aplicável | Ausência, progresso, meta completa, ajuste sugerido |
-| `ShelfRow` | Prateleira proporcional e lombadas com alturas/larguras relativas, suporte capas | Vazia, carregando, selecionada, edição; equivalente em lista e reordenar por ações |
+| `ShelfBook` | Frente ou lombada projetada sobre a prateleira com sombra de contato | Informar título, autoria, estado da leitura e origem da capa. Alternativa em lista |
+| `RoutineOverview` | Ícone de turno, resumo semanal e sete marcadores de dias | Nome dos dias, minutos e folgas em texto para a tecnologia assistiva |
 | `RatingStars` | Cinco estrelas de 24 dp visuais, cada alvo 48 dp; nota 1–5 opcional | Sem nota, selecionada, leitura apenas; anunciar “4 de 5 estrelas” |
 | `ReviewCard` | Pergunta, revelar resposta, depois opções de lembrança | Oculta, revelada, acerto/erro, revisão vencida; ordem de foco |
 | `MetricTile` | Número tabular, unidade e contexto temporal | Valor zero, sem dados, valor real; tendência com texto |
 | `Notice` | Ícone, título curto, explicação, uma ação | Informação, sucesso, aviso, erro; anúncio quando relevante |
 | `ModalSheet` | Canto 24 dp, título, rolagem, ações | Fechar com voltar, foco inicial e restauração ao fechar |
 | `EmptyState` | Mensagem e única próxima ação | Ex.: “Sua estante começa aqui” / “Adicionar livro” |
-| `SyncIndicator` | Ícone+texto localizado no Perfil e em falhas | Local, sincronizando, sincronizado, conflito, sem rede |
+| `StoryScreen` | Prévia 9:16 ampliável e opções próximas à imagem | Indicar campos visíveis, falta de capa e resultado ao salvar ou compartilhar |
 
 ## Padrões de tela
 
-A [proposta visual da próxima etapa](../tasks/visual-edicao-e-story.md) detalha o exemplar tridimensional, a confirmação de edição, o resumo do plano e a composição do Story. Os padrões abaixo registram a direção inicial.
+Estes padrões orientam a versão pessoal 0.2.0. A [especificação visual](../tasks/visual-edicao-e-story.md) reúne os critérios de fidelidade. A [galeria do aplicativo](../README.md) usa a interface Android e imagens de teste.
 
-### 1. Onboarding
+### 1. Primeiro plano
 
-Quatro passos curtos com indicador de progresso, voltar e continuar. Objetivos e gêneros, rotina semanal e turno, formatos, histórico dos últimos 12 meses e primeiro livro. Permitir pular dados opcionais e revisar depois. Ao finalizar, exibir plano de partida, premissas e botão “Usar este plano”. Solicitar permissões de câmera e notificação quando o usuário iniciar essas funções.
+Apresentar cinco etapas com indicador, retorno e continuidade após rotação. A abertura pede o nome opcional. Em seguida vêm objetivo, gêneros e formatos na mesma tela, rotina e turno na seguinte, histórico dos últimos 12 meses e, por último, resumo. Distinguir zero livros de histórico desconhecido. O leitor pode escolher o primeiro livro ou seguir sem ele.
 
-### 2. Hoje / plano
+Em **Quando você lê?**, manter os sete dias com alvos de pelo menos 48 dp. Quebrar a fileira quando a largura ou a escala de fonte exigir. **Ajustar cada dia** abre minutos individuais. Atualizar o total semanal durante a edição. O resumo combina ícone e nome do turno, minutos, dias ativos e folgas. A seleção do livro só altera a leitura ativa na confirmação.
 
-Cabeçalho com saudação e data local. Cartão de meta diário (minutos lidos/planejados). Um livro em destaque com progresso, tempo restante aproximado e “Iniciar leitura”. Próximas revisões e agenda semanal. O painel permite reordenar/ocultar cartões opcionais; restabelecer layout padrão. Mostrar sugestão de reajuste como aviso contextual, com proposta em folha comparando plano atual e novo, seguida de confirmação explícita.
+### 2. Hoje e Meu plano
+
+Mostrar data local, tempo lido e planejado, próximo livro e ações de leitura. A miniatura preserva a arte confirmada. O painel permite priorizar o livro ou a meta. A agenda exibe os próximos sete dias. Para compensar tempo em aberto, comparar os planos antes de confirmar.
+
+Separar o histórico da projeção dos próximos 12 meses. Apresentar uma faixa e a origem da estimativa. Enquanto faltar ritmo ou extensão, indicar o próximo dado útil. O atalho **Registrar primeira sessão** informa quando também salva o plano. Respeitar o cronômetro ativo.
 
 ### 3. Estante e detalhe
 
-Cabeçalho com contagem, pesquisa, filtros e alternância estante/lista. Prateleiras por status ou coleções escolhidas. Capas e lombadas se apoiam visualmente sobre as prateleiras; a largura não determina a área de toque, que deve ser suficiente. Nas estantes densas, tocar na área abre seleção ampliada, com lista equivalente para TalkBack e acesso a mover para cima/baixo. Temas ilustram madeira, papel e luz; garantir contraste do cabeçalho sobre fundos. No detalhe, capa, título, autor, metadados da edição, status, progresso, ação contextual, sessões, notas, avaliação e revisões.
+A contagem, a busca, os filtros e a inclusão ficam acima das prateleiras. Manter as quatro vistas identificadas por nome. Em **Capas**, predomina a frente. Em **Mista**, alternar frentes e lombadas. Em **Lombadas**, usar a foto lateral quando disponível ou uma etiqueta legível. **Lista** oferece busca, seleção e setas para organização manual. Preservar área de toque mesmo nas lombadas estreitas.
 
-### 4. Cadastro e scanner
+Usar o mesmo modelo de livro na estante, na confirmação, no detalhe e no Story. A perspectiva projeta a textura inteira da capa. A lombada usa sua própria foto. Na ausência dela, mostrar o lado das páginas no exemplar em destaque. Ajustar a espessura conforme o número de páginas disponível. Manter sombra de contato e luz suave nas bordas, com o centro da arte livre. O toque alterna entre perspectiva e vista frontal em 290 ms. A vista frontal permite conferir a arte da edição.
 
-Oferecer busca, ISBN, foto de capa/lombada, foto de prateleira e manual; mostrar apenas métodos entregues. Câmera com moldura de enquadramento, luz, alternância e instruções. Resultados exibem capa/título/autor/editora/ano/ISBN quando disponíveis, evidência de correspondência e candidatos. Lote é uma fila: recorte -> candidato -> corrigir -> confirmar. Permitir guardar rascunho sem rede. Erro de foco, iluminação ou acesso ao catálogo oferece repetir e cadastro manual.
+### 4. Cadastro e fotografia
+
+Oferecer busca, ISBN, câmera, galeria e cadastro manual. Uma foto por vez. Após a leitura local, permitir escolher o texto e revisá-lo antes de consultar o catálogo. Em **Confira a edição**, exibir o exemplar, autoria, créditos identificados e dados disponíveis. Identificar duplicatas, oferecer outra edição e pedir a paginação apenas quando necessária. **Adicionar à estante** confirma o livro. A correção de dados importados fica no menu do detalhe.
+
+Explicitar a origem da capa e a falta de imagem confirmada. Usar **Capa e lombada** para recortes independentes, com rotação, ajuste fino das bordas, prévia e aprovação. A foto da busca só entra no cadastro por escolha do leitor. Se o cache expirar, explicar como escolher outra foto ou continuar sem ela.
 
 ### 5. Sessão
 
-Tela tranquila com tempo grande, nome do livro, posição inicial, pausa/retomada e finalizar. Fonte tabular, possibilidade de anotar sem perder o timer. Finalização abre folha com posição final ou delta de páginas/minutos de áudio, duração editável e nota opcional. Persistência protege a sessão interrompida. Confirmação exibe resumo; posição final oferece concluir livro. Excluir sessão pede confirmação e informa que estatísticas serão atualizadas.
+Mostrar livro, tempo e posição, com ações de pausa, retomada e finalização. Usar números tabulares. A posição corresponde a páginas, percentual ou minutos de conteúdo. Preservar os registros anteriores ao corrigir a posição. Ao finalizar, perguntar se o livro foi concluído quando aplicável.
 
 ### 6. Retenção
 
-Lista com vencimento e obra, cartão com pergunta, botão “Revelar resposta”, depois “Esqueci”, “Difícil”, “Lembrei”. Exibir referência ao trecho ao revelar. Por gênero, adequar o tipo de exercício. Assistente demonstra fontes usadas e limite de progresso, permite editar material antes de enviar. Falha de IA mantém notas e cartões locais acessíveis.
+Usar o texto salvo no caderno como referência para criar uma pergunta editável. Durante a revisão, mostrar primeiro a pergunta, depois **Ver resposta** e as opções de lembrança. A resposta fica oculta até a ação do leitor. Preservar o texto original ao editar o cartão.
 
 ### 7. Estatísticas
 
-Períodos semanal, mensal, anual e histórico. Minutos ativos, livros concluídos, obras únicas e categorias de formato. Gráficos simples de barras ou linha com rótulos e resumo textual acessível. Exibir série de minutos de áudio separada da leitura de texto quando relevante. Previsão anual mostra faixa, premissas e link para editar rotina. Dados ausentes convidam a registrar sessão, nunca preenchem métricas fictícias.
+Distinguir minutos de leitura e escuta. Associar cada métrica a um período, com valores numéricos e unidades visíveis. Separar conclusões e obras únicas. Em caso de falta de dados, orientar o registro de uma sessão.
 
 ### 8. Avaliação e Story
 
-Ao concluir, registrar estrelas e comentário opcional. Prévia do card 9:16, com alternância dos campos (nota, título, nome público, data, frase própria, capa). Templates “Editorial” e “Noturno”. Marca pequena no rodapé. Renderização 1080×1920 px, margem lateral ≥96 px, conteúdo essencial entre y=250 e y=1650 para reduzir sobreposição com elementos da rede social. Adaptar títulos longos e texto a até três linhas ou usar variante de layout. Escolher “Salvar imagem” ou “Compartilhar” pelo Android, com fallback de salvar. Compartilhamento é voluntário e depende dos apps instalados. [Exemplo de exportação editorial](../design/story-example.png).
+Estrelas e comentário pertencem à avaliação. Para publicar uma frase, usar um campo independente. Na primeira abertura, selecionar Noturno, com fundo verde profundo e luz suave atrás do exemplar. Oferecer Editorial em papel claro. Posicionar livro, título, autoria, estrelas e assinatura nessa ordem. “Uma leitura para guardar”, nome e data começam ocultos. Recalcular a posição do livro quando a abertura mudar. Sem capa confirmada, centralizar a composição tipográfica e oferecer a inclusão da foto.
+
+A prévia ampliável e o arquivo salvo usam a mesma composição em 1080 × 1920 px. Manter margem lateral mínima de 96 px e conteúdo essencial entre y=250 e y=1650. Acomodar títulos em até três linhas, com redução gradual e reticências no limite. Permitir salvar o PNG ou escolher um destino pelo Android. [Exemplo de exportação](preview/story.png).
 
 ### 9. Widgets Android
 
-2×2 progresso diário com minutos e livro, 4×2 livro atual com capa e atalho, 4×4 miniestante com tiles de livros. Tocar abre a tela correspondente por deep link. Atualizar quando sessão, meta ou livros mudarem. Configuração de widget permite ocultar título na tela inicial. Lembrete de turno e revisão respeita horário, permissão e preferências; desativável. Implementar com Glance e verificar launchers e redimensionamento reais.
+Três layouts em `RemoteViews` reutilizam as cores e a tipografia da marca. Meta de hoje abre Hoje. Leitura atual abre o livro. Minha estante reúne até seis exemplares em duas fileiras. Usar fotos locais ou capas disponíveis em cache. Ao mudar a privacidade ou esvaziar uma posição, limpar também a imagem, o texto acessível e os atalhos anteriores. Conferir tamanhos no launcher do aparelho.
 
 ### 10. Perfil e descoberta
 
-Nome, avatar opcional, metas e histórico pessoal, exportação e preferências. Perfil público opcional com prévia do que será publicado, estantes selecionadas e avaliações escolhidas. Busca em Explorar utiliza perfis publicados. Mudança de visibilidade reflete nos dados de descoberta. Mensagens de estados vazios e erro são acionáveis.
+Perfil reúne histórico pessoal, configurações, preferências de leitura e backup. Explorar prioriza escolhas da estante e explica as sugestões. Conta, sincronização, assistente generativo e descoberta de leitores fazem parte da [visão futura](product.md).
 
 ## Estados transversais
 
@@ -142,4 +154,4 @@ Nome, avatar opcional, metas e histórico pessoal, exportação e preferências.
 
 ## Critérios de implementação visual
 
-Validar 360, 412 e 600 dp, modo claro/escuro, fonte ampliada, navegação por TalkBack, ordem de foco, orientação e estados. Cada componente implementado precisa usar tokens da marca, textos localizáveis, semântica e estado desabilitado/falha quando aplicável. A galeria é referência visual; a implementação usa controles e acessibilidade nativos. [Acessibilidade Android](https://developer.android.com/develop/ui/compose/accessibility/api-defaults)
+Validar 360, 412 e 600 dp, modo claro/escuro, fonte ampliada, navegação por TalkBack, ordem de foco, orientação e estados. Cada componente implementado precisa usar tokens da marca, textos localizáveis, semântica e estado desabilitado/falha quando aplicável. O [roteiro de validação](android.md#validação-no-aparelho) distingue verificações locais e em aparelho. [Acessibilidade Android](https://developer.android.com/develop/ui/compose/accessibility/api-defaults)

@@ -1,6 +1,6 @@
 # Reading Max — edição física, estante e Story
 
-Proposta para a próxima etapa da versão pessoal. A capa da edição é o elemento principal da estante, da confirmação de cadastro e do Story. O resumo do plano mostra o que cabe na rotina e quais dados sustentam a previsão.
+Especificação da versão pessoal 0.2.0. A capa da edição é o elemento principal da estante, da confirmação de cadastro e do Story. O resumo do plano mostra o que cabe na rotina e quais dados sustentam a previsão. Consulte o [guia Android](../docs/android.md) e a [issue #1](https://github.com/brunoproencadev/reading-max/issues/1) para acompanhar a implementação e os testes.
 
 ## O que aproveitar das referências
 
@@ -34,7 +34,7 @@ Usar um único modelo de livro com frente, lombada e bloco de páginas, projetad
 
 ## Cadastro e confirmação
 
-O formulário atual permite editar título e autoria porque ele atende tanto ao cadastro manual quanto às correções de dados importados. Isso também faz com que, ao escolher uma edição pronta, a tela pareça exigir o preenchimento de tudo. A autoria exibida vem do catálogo e pode incluir contribuições editoriais misturadas.
+Na versão 0.1.0, o mesmo formulário atendia ao cadastro manual e às correções de dados importados. Ao escolher uma edição pronta, a tela parecia exigir o preenchimento de tudo. A versão 0.2.0 separa a confirmação da correção e trata os créditos conforme as informações fornecidas pelo catálogo.
 
 - **Edição encontrada.** Abrir “Confira a edição” com capa, título, autoria, editora, ano e ISBN disponíveis. Ação principal “Adicionar à estante”. Se houver dúvida, mostrar “Escolher outra edição”. Permitir completar a paginação ali mesmo quando ela faltar.
 - **Dados do catálogo.** Título e autoria aparecem como informação. “Corrigir dados da edição” fica no menu do detalhe e abre o formulário quando necessário. Separar autor, tradução e ilustração se a fonte informar os papéis. Quando os papéis forem desconhecidos, preservar os nomes recebidos em vez de adivinhar atribuições.
