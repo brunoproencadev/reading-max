@@ -71,9 +71,19 @@ internal fun CoverCandidate.asImage(isbn: String) = EditionImage(isbn, ImageType
 
 internal suspend fun Context.fetchImage(image: EditionImage, edge: Int, offline: Boolean = false): Bitmap? {
     if (!image.offline && offline) return null
+    image.crop?.let { crop ->
+        val original = fetchImage(image.copy(crop = null), 1536, offline) ?: return null
+        return withContext(Dispatchers.Default) {
+            val face = if (image.type == ImageType.SPINE) Face.SPINE else Face.FRONT
+            if (crop.validFor(original, face)) crop.render(original, edge) else null
+        }
+    }
+    // Inexact decoding keeps a 599 px source at its native resolution. Enlarging
+    // it here would also make very small crops pass the legibility threshold.
+    val decodeEdge = if (image.type == ImageType.SPINE) maxOf(edge, 768) else edge
     val builder = ImageRequest.Builder(this).data(image.url).allowHardware(false)
         .addHeader("User-Agent", USER_AGENT)
-        .size(edge, edge).scale(Scale.FIT).precision(Precision.EXACT)
+        .size(decodeEdge, decodeEdge).scale(Scale.FIT).precision(Precision.INEXACT)
     if (!image.offline) builder.diskCachePolicy(CachePolicy.DISABLED).memoryCachePolicy(CachePolicy.DISABLED)
     suspend fun request(network: Boolean): Bitmap? {
         val policy = if (network) CachePolicy.ENABLED else CachePolicy.DISABLED
@@ -87,7 +97,11 @@ internal suspend fun Context.fetchImage(image: EditionImage, edge: Int, offline:
                 else -> throw IOException(error)
             }
         }
-        return result.drawable?.toBitmap()?.takeIf { it.usableImage() }
+        val full = result.drawable?.toBitmap()?.takeIf { it.usableImage() } ?: return null
+        val largest = maxOf(full.width, full.height)
+        if (largest <= edge) return full
+        return Bitmap.createScaledBitmap(full, (full.width * edge / largest).coerceAtLeast(1),
+            (full.height * edge / largest).coerceAtLeast(1), true)
     }
     if (image.offline) request(false)?.let { return it }
     if (offline) return null

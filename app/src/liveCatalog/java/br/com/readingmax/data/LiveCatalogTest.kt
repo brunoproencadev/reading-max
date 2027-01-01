@@ -27,6 +27,44 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LiveCatalogTest {
+    @Test fun realGalleryAfterExplicitApprovalOpensBothLateralTexturesOffline() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as ReadingApplication
+        val folder = File("build/preview/laterals").apply { mkdirs() }
+        val job = async(Dispatchers.IO) {
+            val resolver = app.editionResolver()
+            val samples = editionMatrix.take(2)
+            val sides = samples.map { book ->
+                app.repository.saveBook(book, Reading(bookId = book.id, status = ReadingStatus.WISHLIST))
+                resolver.resolve(book, app.loadArtwork(book, 360, offline = true))
+                val entry = app.database.artwork().forBook(book.id).single { it.face == Face.SPINE }
+                assertEquals(ImageOutcome.REVIEW, entry.outcome)
+                val photo = entry.selection.options.first()
+                val full = requireNotNull(app.fetchImage(photo, 1536, offline = true))
+                val hints = requireNotNull(full.suggestFaces())
+                val crop = requireNotNull(hints.spine)
+                println("CROP ${book.isbn} ${crop.corners}")
+                resolver.choose(book, entry, photo, crop)
+                app.imageLoader.memoryCache?.clear()
+                val art = app.loadArtwork(book, 960, offline = true)
+                assertEquals(CoverOrigin.PUBLISHER, art.origin)
+                assertEquals(CoverOrigin.BAU, art.spineOrigin)
+                val texture = requireNotNull(art.spine)
+                assertTrue(texture.width in 21..55)
+                assertTrue(texture.height >= 480)
+                assertFalse(requireNotNull(art.spineImage).exportable)
+                texture.writePng(File(folder, "${book.isbn}.png").outputStream())
+                texture
+            }
+            assertFalse(sides.first().sameAs(sides.last()))
+            assertEquals(2, app.artworkCoverage(samples).both)
+        }
+        while (!job.isCompleted) {
+            shadowOf(Looper.getMainLooper()).idle()
+            delay(20)
+        }
+        job.await()
+    }
+
     @Test fun completesExistingBooksAndRetainsTheirFacesOffline() = runBlocking {
         val app = RuntimeEnvironment.getApplication() as ReadingApplication
         val dir = File("build/preview/resolved").apply { mkdirs() }

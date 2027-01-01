@@ -38,6 +38,33 @@ class EditionArtworkResolverTest {
 
     @After fun close() = db.close()
 
+    @Test fun approvingOneLateralCutKeepsTheFrontAndThePermissionAndSurvivesReopening() = runBlocking {
+        repo.saveBook(book, reading)
+        val angled = item.copy(url = "https://public.kafka.com.br/assets/$isbn/view.png", type = ImageType.PERSPECTIVE)
+        val original = bitmap(280)
+        val resolver = EditionArtworkResolver(db, listOf(ArtworkProvider { ImageSet(listOf(item, angled)) }),
+            { if (it == item) bitmap() else original })
+        resolver.resolve(book, Artwork())
+        val found = db.artwork().forBook(book.id)
+        val row = found.single { it.face == Face.SPINE }
+        val candidate = row.selection.options.single()
+        assertTrue(runCatching { resolver.choose(book, row, candidate, FaceCrop.full) }.isFailure)
+        val cut = FaceCrop(listOf(.2f, .1f, .3f, .05f, .3f, .95f, .2f, .9f))
+        resolver.choose(book, row, candidate, cut)
+        val reviewed = db.artwork().forBook(book.id)
+        assertEquals(found.first(), reviewed.first())
+        val selection = reviewed.last().selection
+        assertTrue(selection.chosen)
+        val saved = requireNotNull(selection.selected)
+        assertEquals(ImageType.SPINE, saved.type)
+        assertFalse(saved.exportable)
+        assertEquals(cut, saved.crop)
+        assertTrue(requireNotNull(saved.crop?.render(original)).width in 26..35)
+        assertTrue(runCatching { resolver.choose(book, row, candidate, cut) }.isFailure)
+        repo.saveBook(book.copy(isbn = "9788525406798"), reading)
+        assertTrue(db.artwork().forBook(book.id).isEmpty())
+    }
+
     @Test fun sharingOnlyUsesAnEligibleSourceOfTheSameCoverAndChecksEachFaceSeparately() = runBlocking {
         val art = Artwork(front = bitmap(), spine = bitmap(24), origin = item.origin,
             spineOrigin = side.origin, frontImage = item, spineImage = side)

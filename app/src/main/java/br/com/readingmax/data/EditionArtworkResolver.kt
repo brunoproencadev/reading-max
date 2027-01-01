@@ -11,6 +11,8 @@ import br.com.readingmax.domain.normalizeIsbn
 import java.io.IOException
 import kotlin.math.abs
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 
 internal fun interface ArtworkProvider {
@@ -82,11 +84,15 @@ private fun Bitmap.inspect(image: EditionImage): Match? {
     val verified = when (image.type) {
         ImageType.FRONT -> when {
             ratio in .38f..0.875f -> image
-            ratio in .876f..2.8f -> image.copy(type = ImageType.PERSPECTIVE, review = true)
+            ratio in .876f..2.8f -> {
+                val frame = suggestFaces()
+                val type = if (frame != null && frame.spine == null) ImageType.PADDED_FRONT else ImageType.PERSPECTIVE
+                image.copy(type = type, review = true)
+            }
             else -> return null
         }
         ImageType.SPINE -> if (ratio in .016f..0.37f) image else return null
-        ImageType.PERSPECTIVE, ImageType.WRAP -> image.copy(review = true)
+        ImageType.PERSPECTIVE, ImageType.WRAP, ImageType.PADDED_FRONT -> image.copy(review = true)
     }
     return Match(verified, signature(), ratio)
 }
@@ -170,7 +176,8 @@ internal class EditionArtworkResolver(
                     ImageType.SPINE -> listOf(Face.SPINE)
                     else -> affected
                 }
-                val match = request(imageFaces) { fetch(image) }?.inspect(image) ?: continue
+                val raw = request(imageFaces) { fetch(image) } ?: continue
+                val match = withContext(Dispatchers.Default) { raw.inspect(image) } ?: continue
                 found.add(match)
             }
         }
@@ -190,6 +197,7 @@ internal class EditionArtworkResolver(
             val conflict = best != null && matches.any { !best.sameArtwork(it) }
             val options = found.map { it.image }.filter {
                 it.type == ImageType.PERSPECTIVE || it.type == ImageType.WRAP ||
+                    (it.type == ImageType.PADDED_FRONT && face == Face.FRONT) ||
                     (it.type == expected && (conflict || it.review))
             }
             val local = origin(face) == CoverOrigin.PHOTO
@@ -216,13 +224,29 @@ internal class EditionArtworkResolver(
         }
     }
 
-    suspend fun choose(book: Book, row: EditionArtworkRow, image: EditionImage) = db.withTransaction {
+    suspend fun choose(book: Book, row: EditionArtworkRow, image: EditionImage, crop: FaceCrop? = null) {
         require(image.isbn == book.isbn && image in row.selection.options)
-        require(image.type == if (row.face == Face.FRONT) ImageType.FRONT else ImageType.SPINE)
-        if (db.library().book(book.id)?.book != book || row !in index.forBook(book.id)) {
-            throw LibraryConflict(Issue.OUTDATED)
+        require(row.bookId == book.id && image.offline)
+        val type = if (row.face == Face.FRONT) ImageType.FRONT else ImageType.SPINE
+        val raw = fetch(image) ?: throw IOException("Unavailable image")
+        val accepted = if (crop == null) {
+            require(image.type == type)
+            raw
+        } else {
+            require(image.type in setOf(ImageType.WRAP, ImageType.PERSPECTIVE) ||
+                (image.type == ImageType.PADDED_FRONT && row.face == Face.FRONT))
+            require(crop.validFor(raw, row.face))
+            withContext(Dispatchers.Default) { requireNotNull(crop.render(raw)) }
         }
-        index.save(listOf(row.copy(outcome = ImageOutcome.PRESENT,
-            selection = ImageSelection(image, chosen = true), checkAfter = 0)))
+        val selected = image.copy(type = type, crop = crop)
+        val check = requireNotNull(accepted.inspect(selected))
+        require(check.image.type == type)
+        db.withTransaction {
+            if (db.library().book(book.id)?.book != book || row !in index.forBook(book.id)) {
+                throw LibraryConflict(Issue.OUTDATED)
+            }
+            index.save(listOf(row.copy(outcome = ImageOutcome.PRESENT,
+                selection = ImageSelection(selected, chosen = true), checkAfter = 0, ratio = check.ratio)))
+        }
     }
 }
