@@ -54,6 +54,25 @@ class LibraryRepositoryTest {
         assertEquals(before.readings, after.readings)
     }
 
+    @Test fun confirmingTheEditionChangesNeitherTheReaderTitleNorThePageCountOrActiveTimer() = runBlocking {
+        val original = book.copy(isbn = "", title = "Minha edição", publisher = "")
+        repository.saveBook(original, reading.copy(status = ReadingStatus.READING))
+        repository.saveSession(session, false)
+        repository.startTimer(reading.id, clock)
+        val before = repository.snapshot()
+        val selected = publisherMatches("9786560050167").single().book
+        repository.identify(original, selected)
+        val updated = repository.snapshot()
+        assertEquals(before.sessions, updated.sessions)
+        assertEquals(before.timer, updated.timer)
+        assertEquals(before.readings, updated.readings)
+        assertEquals(200, updated.books.single().length)
+        assertEquals(original.title, updated.books.single().title)
+        assertEquals(selected.publisher, updated.books.single().publisher)
+        assertEquals(selected.isbn, updated.books.single().isbn)
+        assertTrue(runCatching { repository.identify(original, editionMatrix[6]) }.isFailure)
+    }
+
     @Test fun explicitPlanPriorityCanResumeAndRereadButRejectsStaleSelection() = runBlocking {
         repository.saveBook(book, reading)
         val preferred = Plan(preferredBook = book.id)

@@ -3,6 +3,11 @@ package br.com.readingmax.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
+import br.com.readingmax.ReadingApplication
+import br.com.readingmax.data.artwork.*
+import coil.network.HttpException
+import coil.request.ErrorResult
+import java.io.IOException
 import androidx.core.graphics.drawable.toBitmap
 import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.catalogCoverPattern
@@ -19,7 +24,14 @@ import kotlinx.coroutines.withContext
 
 enum class CoverOrigin { PHOTO, PUBLISHER, EDITION, ISBN, BAU, BRASIL, GOOGLE }
 
-data class Artwork(val front: Bitmap? = null, val spine: Bitmap? = null, val origin: CoverOrigin? = null)
+data class Artwork(
+    val front: Bitmap? = null,
+    val spine: Bitmap? = null,
+    val origin: CoverOrigin? = null,
+    val spineOrigin: CoverOrigin? = if (spine == null) null else CoverOrigin.PHOTO,
+    val frontImage: EditionImage? = null,
+    val spineImage: EditionImage? = null,
+)
 internal data class CoverCandidate(val origin: CoverOrigin, val url: String)
 
 // The 0.1.0 importer could save a work's generic cover as an edition's -M image.
@@ -51,27 +63,51 @@ internal class IsbnWindow {
 
 private val isbnWindow = IsbnWindow()
 
-private suspend fun Context.loadRemote(candidate: CoverCandidate, edge: Int, offline: Boolean): Bitmap? {
-    val builder = ImageRequest.Builder(this).data(candidate.url).allowHardware(false)
-        .addHeader("User-Agent", "ReadingMax/0.2 (https://github.com/brunoproencadev/reading-max)")
+private val downloads = Semaphore(2)
+
+internal fun CoverCandidate.asImage(isbn: String) = EditionImage(isbn, ImageType.FRONT, origin, url,
+    publisherEditions[isbn]?.page?.takeIf { origin == CoverOrigin.PUBLISHER }
+        ?: "https://openlibrary.org/isbn/$isbn")
+
+internal suspend fun Context.fetchImage(image: EditionImage, edge: Int, offline: Boolean = false): Bitmap? {
+    if (!image.offline && offline) return null
+    val builder = ImageRequest.Builder(this).data(image.url).allowHardware(false)
+        .addHeader("User-Agent", USER_AGENT)
         .size(edge, edge).scale(Scale.FIT).precision(Precision.EXACT)
-    suspend fun request(policy: CachePolicy) =
-        imageLoader.execute(builder.networkCachePolicy(policy).build()).drawable?.toBitmap()
-            ?.takeIf { it.width >= 16 && it.height >= 32 }
-    if (offline) return request(CachePolicy.DISABLED)
-    if (candidate.origin == CoverOrigin.ISBN) {
-        request(CachePolicy.DISABLED)?.let { return it }
-        if (!isbnWindow.reserve(SystemClock.elapsedRealtime())) return null
+    if (!image.offline) builder.diskCachePolicy(CachePolicy.DISABLED).memoryCachePolicy(CachePolicy.DISABLED)
+    suspend fun request(network: Boolean): Bitmap? {
+        val policy = if (network) CachePolicy.ENABLED else CachePolicy.DISABLED
+        val result = imageLoader.execute(builder.networkCachePolicy(policy).build())
+        if (result is ErrorResult && network) {
+            val error = result.throwable
+            when {
+                error is InvalidImage -> return null
+                error is HttpException && error.response.code in setOf(404, 410) -> return null
+                error is IOException -> throw error
+                else -> throw IOException(error)
+            }
+        }
+        return result.drawable?.toBitmap()?.takeIf { it.usableImage() }
     }
-    return request(CachePolicy.ENABLED)
+    if (image.offline) request(false)?.let { return it }
+    if (offline) return null
+    return downloads.withPermit {
+        if (image.offline) request(false)?.let { return@withPermit it }
+        if (image.url.startsWith("https://covers.openlibrary.org/b/isbn/") &&
+            !isbnWindow.reserve(SystemClock.elapsedRealtime())) throw RetryAt(System.currentTimeMillis() + 300_000)
+        request(true)
+    }
 }
+
+private suspend fun Context.loadRemote(image: EditionImage, edge: Int, offline: Boolean): Bitmap? = try {
+    fetchImage(image, edge, offline)
+} catch (_: IOException) { null }
 
 internal suspend fun Context.legacyCover(book: Book): Bitmap? {
     if (!book.hasUnconfirmedCover) return null
-    return loadRemote(CoverCandidate(CoverOrigin.EDITION, book.coverUrl), 720, false)
+    return loadRemote(CoverCandidate(CoverOrigin.EDITION, book.coverUrl).asImage(book.isbn), 720, false)
 }
 
-// Bound concurrent JPEG buffers when an entire row enters the viewport.
 private val photoDecodes = Semaphore(2)
 
 internal suspend fun Context.loadArtwork(
@@ -85,12 +121,32 @@ internal suspend fun Context.loadArtwork(
     suspend fun photo(id: String?, edge: Int): Bitmap? =
         if (id == null) null else photoDecodes.withPermit { files.read(id, edge) }
 
-    val spine = spineEdge?.let { photo(book.spinePhoto, it) }
-    val front = photo(book.frontPhoto, frontEdge)
-    if (front != null) return@withContext Artwork(front, spine, CoverOrigin.PHOTO)
-    for (candidate in book.coverCandidates()) {
-        val bitmap = loadRemote(candidate, frontEdge, offline)
-        if (bitmap != null) return@withContext Artwork(bitmap, spine, candidate.origin)
+    val localSpine = spineEdge?.let { photo(book.spinePhoto, it) }
+    val localFront = photo(book.frontPhoto, frontEdge)
+    if (localFront != null && (spineEdge == null || localSpine != null || book.isbn.isBlank())) {
+        return@withContext Artwork(localFront, localSpine, CoverOrigin.PHOTO)
     }
-    Artwork(spine = spine)
+    val app = applicationContext as? ReadingApplication
+    val rows = if (book.isbn.isBlank()) emptyMap() else app?.database?.artwork()?.forBook(book.id)
+        .orEmpty().filter { it.isbn == book.isbn }.associateBy { it.face }
+    val sideSource = rows[Face.SPINE]?.selection?.selected?.takeIf { localSpine == null && spineEdge != null }
+    val spine = localSpine ?: sideSource?.let { loadRemote(it, requireNotNull(spineEdge), offline) }
+    val art = Artwork(localFront, spine, localFront?.let { CoverOrigin.PHOTO },
+        if (localSpine != null) CoverOrigin.PHOTO else spine?.let { sideSource?.origin }, spineImage = sideSource)
+    if (localFront != null) return@withContext art
+    val entry = rows[Face.FRONT]
+    val source = entry?.selection?.selected
+    // Never fall through to an unconfirmed alternative after a conflict or while
+    // the reader's explicitly chosen image is unavailable.
+    val candidates = when {
+        source != null -> listOf(source)
+        entry?.outcome in setOf(ImageOutcome.REVIEW, ImageOutcome.MISSING, ImageOutcome.RETRY) -> emptyList()
+        else -> book.coverCandidates().map { it.asImage(book.isbn) }
+    }
+    for (candidate in candidates) {
+        val bitmap = loadRemote(candidate, frontEdge, offline) ?: continue
+        if (bitmap.width.toFloat() / bitmap.height !in .38f..0.875f) continue
+        return@withContext art.copy(front = bitmap, origin = candidate.origin, frontImage = candidate)
+    }
+    art
 }

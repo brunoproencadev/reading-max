@@ -27,6 +27,6 @@ internal class ArtworkCoverage(val entries: List<BookImages>) {
 // Count existing copies even when the shelf is filtered. A URL or a missing file
 // cannot prove that we have usable artwork. Keep only the result of decoding.
 internal suspend fun Context.artworkCoverage(books: List<Book>) = ArtworkCoverage(books.map { book ->
-    val art = loadArtwork(book, 160, offline = true)
+    val art = loadArtwork(book, 240, offline = true, spineEdge = 768)
     BookImages(book, art.origin.takeIf { art.front != null }, art.spine != null)
 })

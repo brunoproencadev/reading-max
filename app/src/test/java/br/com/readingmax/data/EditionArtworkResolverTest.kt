@@ -1,0 +1,185 @@
+package br.com.readingmax.data
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.room.Room
+import br.com.readingmax.data.artwork.*
+import br.com.readingmax.domain.*
+import kotlinx.coroutines.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.IOException
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class EditionArtworkResolverTest {
+    private val app = RuntimeEnvironment.getApplication()
+    private val db = Room.inMemoryDatabaseBuilder(app, ReadingDatabase::class.java).build()
+    private val repo = LibraryRepository(db, PhotoFiles(app))
+    private val book = editionMatrix[8]
+    private val isbn = book.isbn
+    private val reading = Reading(bookId = book.id, status = ReadingStatus.READING)
+    private val item = EditionImage(isbn, ImageType.FRONT, CoverOrigin.BAU,
+        "https://public.kafka.com.br/covers/$isbn.jpg", "https://meta.kafka.com.br/v1/editions?isbn=$isbn")
+    private val side = item.copy(type = ImageType.SPINE, url = "https://public.kafka.com.br/assets/$isbn/side.jpg")
+    private fun bitmap(width: Int = 180, color: Int = Color.RED): Bitmap {
+        val image = Bitmap.createBitmap(width, 280, Bitmap.Config.ARGB_8888)
+        image.eraseColor(color)
+        for (i in 0 until width) for (j in 0..100) image.setPixel(i,j, Color.BLACK)
+        return image
+    }
+
+    @After fun close() = db.close()
+
+    @Test fun retriesAndRejectsPlaceholdersAndOtherVolumesWhileFallingThroughSources() = runBlocking {
+        repo.saveBook(book, reading)
+        val wrong = item.copy(isbn = "9788525406798")
+        val placeholder = item.copy(url = "https://public.kafka.com.br/assets/$isbn/empty.jpg")
+        val service = EditionArtworkResolver(db, listOf(
+            ArtworkProvider { throw IOException("offline") },
+            ArtworkProvider { ImageSet(listOf(wrong, placeholder, item, side, side), .1f) }
+        ), { source ->
+            when (source) {
+                wrong -> fail("Different volume must never be fetched").let { null }
+                placeholder -> bitmap().also { it.eraseColor(Color.WHITE) }
+                item -> bitmap()
+                side -> bitmap(26)
+                else -> null
+            }
+        })
+        service.resolve(book, Artwork())
+        val rows = db.artwork().forBook(book.id).associateBy { it.face }
+        assertEquals(item, rows[Face.FRONT]!!.selection.selected)
+        assertEquals(side, rows[Face.SPINE]!!.selection.selected)
+        assertTrue(rows.values.all { it.outcome == ImageOutcome.PRESENT })
+        assertEquals(.1f, rows[Face.SPINE]!!.ratio!!, .01f)
+        assertEquals(1, repo.snapshot().books.size)
+    }
+
+    @Test fun rateLimitSurvivesReopenButPermanentAbsenceExpiresWithinADay() = runBlocking {
+        repo.saveBook(book, reading)
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider { throw RetryAt(98_000L) }), { null })
+        service.resolve(book, Artwork(), now = 1_000)
+        val first = db.artwork().forBook(book.id)
+        assertTrue(first.size == 2 && first.all { it.outcome == ImageOutcome.RETRY && it.checkAfter == 98_000L })
+        val resumed = EditionArtworkResolver(db, listOf(ArtworkProvider { ImageSet() }), { null })
+        resumed.resolve(book, Artwork(), now = 60_000L)
+        assertEquals(first, db.artwork().forBook(book.id))
+        resumed.resolve(book, Artwork(), now = 99_000L)
+        val empty = db.artwork().forBook(book.id)
+        assertTrue(empty.size == 2 && empty.all {
+            it.outcome == ImageOutcome.MISSING && it.checkAfter - 99_000L in 1..86_400_000L
+        })
+    }
+
+    @Test fun lateResultsNeverOverwriteAPhotoOrChangeTheEdition() = runBlocking {
+        repo.saveBook(book, reading)
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider {
+            repo.setPhoto(book, Face.SPINE, bitmap(36))
+            ImageSet(listOf(item, side))
+        }), { bitmap() })
+        service.resolve(book, Artwork())
+        assertTrue(db.artwork().forBook(book.id).isEmpty())
+        val updated = repo.snapshot().books.single()
+        assertNotNull(updated.spinePhoto)
+        val next = EditionArtworkResolver(db, listOf(ArtworkProvider {
+            repo.saveBook(updated.copy(isbn = "9788525406798"), reading)
+            ImageSet(listOf(item))
+        }), { bitmap() })
+        next.resolve(updated, Artwork(spine = bitmap(36)))
+        assertTrue(db.artwork().forBook(book.id).isEmpty())
+        assertEquals("9788525406798", repo.snapshot().books.single().isbn)
+    }
+
+    @Test fun conflictingFrontsAndPerspectivePhotosNeedTheReaderAndNeverCountAsASpine() = runBlocking {
+        repo.saveBook(book, reading)
+        val other = item.copy(origin = CoverOrigin.EDITION,
+            url = "https://covers.openlibrary.org/b/id/123-L.jpg?default=false")
+        val mockup = item.copy(url = "https://public.kafka.com.br/assets/$isbn/angle.png")
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider { ImageSet(listOf(other, item, mockup)) }), {
+            when (it) {
+                other -> bitmap(color = Color.BLUE)
+                item -> bitmap()
+                mockup -> bitmap(280)
+                else -> null
+            }
+        })
+        service.resolve(book, Artwork())
+        val rows = db.artwork().forBook(book.id)
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it.outcome == ImageOutcome.REVIEW && it.selection.selected == null })
+        val lateral = rows.single { it.face == Face.SPINE }
+        assertEquals(ImageType.PERSPECTIVE, lateral.selection.options.single().type)
+        val front = rows.single { it.face == Face.FRONT }
+        assertTrue(front.selection.options.containsAll(listOf(item,other)))
+        service.choose(book, front, item)
+        service.resolve(book, Artwork(), force = true)
+        assertEquals(item, db.artwork().forBook(book.id).first().selection.selected)
+        repo.removeBook(book.id)
+        assertTrue(db.artwork().forBook(book.id).isEmpty())
+    }
+
+    @Test fun noIsbnMeansNoSilentTextSearchEvenWithAMatchingTitle() = runBlocking {
+        val copy = book.copy(isbn = "")
+        repo.saveBook(copy, reading)
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider { error("private title") }), { null })
+        service.resolve(copy, Artwork())
+        assertEquals(listOf(ImageOutcome.IDENTIFY, ImageOutcome.IDENTIFY), db.artwork().forBook(book.id).map { it.outcome })
+    }
+
+    @Test fun aFrontOnlyFailureDoesNotScheduleRepeatedSpineRequests() = runBlocking {
+        repo.saveBook(book, reading)
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider { ImageSet() }),
+            { null }, listOf(ArtworkProvider { throw RetryAt(88_000L) }))
+        service.resolve(book, Artwork(), now = 1000)
+        val rows = db.artwork().forBook(book.id)
+        assertEquals(ImageOutcome.RETRY, rows.single { it.face == Face.FRONT }.outcome)
+        assertEquals(ImageOutcome.MISSING, rows.single { it.face == Face.SPINE }.outcome)
+    }
+
+    @Test fun aTemporaryOutageKeepsTheReadableEditionThatWasAlreadyCached() = runBlocking {
+        repo.saveBook(book, reading)
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider { throw IOException() }), { null })
+        service.resolve(book, Artwork(front = bitmap(), origin = item.origin, frontImage = item))
+        val front = db.artwork().forBook(book.id).first()
+        assertEquals(ImageOutcome.PRESENT, front.outcome)
+        assertEquals(item, front.selection.selected)
+        assertEquals(CoverOrigin.BAU, front.firstOrigin)
+    }
+
+    @Test fun cancellationLeavesOnlyCommittedRowsAndResumeSkipsAlreadyCompleteBooks() = runBlocking {
+        val second = editionMatrix[14]
+        listOf(book, second).forEach { repo.saveBook(it, Reading(bookId = it.id, status = ReadingStatus.READING)) }
+        val paused = CompletableDeferred<Unit>()
+        var stop = true
+        val calls = mutableListOf<String>()
+        val service = EditionArtworkResolver(db, listOf(ArtworkProvider { current ->
+            calls += current.isbn
+            if (current == second && stop) {
+                paused.complete(Unit)
+                awaitCancellation()
+            }
+            ImageSet(listOf(item.copy(isbn = current.isbn), side.copy(isbn = current.isbn)))
+        }), { bitmap(if (it.type == ImageType.FRONT) 180 else 28) })
+        val progress = mutableListOf<Int>()
+        val books = listOf(book, book, second)
+        suspend fun fill() = service.fill(books, false, { Artwork() }, { done, _ -> progress.add(done) })
+        val job = launch { fill() }
+        withTimeout(3000) { paused.await() }
+        job.cancelAndJoin()
+        assertEquals(2, db.artwork().forBook(book.id).size)
+        assertTrue(db.artwork().forBook(second.id).isEmpty())
+        stop = false
+        fill()
+        assertEquals(listOf(book.isbn, second.isbn, second.isbn), calls)
+        assertEquals(2, db.artwork().forBook(second.id).size)
+        assertEquals(2, repo.snapshot().books.size)
+    }
+}

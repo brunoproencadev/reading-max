@@ -1,6 +1,10 @@
 package br.com.readingmax.data
 
 import br.com.readingmax.domain.Book
+import br.com.readingmax.data.artwork.BAU
+import br.com.readingmax.data.artwork.CatalogHttp
+import br.com.readingmax.data.artwork.bauHits
+import br.com.readingmax.domain.Format
 import br.com.readingmax.domain.catalogCoverPattern
 import br.com.readingmax.domain.normalizeIsbn
 import br.com.readingmax.domain.searchKey
@@ -8,14 +12,12 @@ import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -116,7 +118,6 @@ class Catalog(
         .retryOnConnectionFailure(false).followRedirects(false).build(),
 ) {
     private val lock = Mutex()
-    private var lastCall = 0L
     private val recent = LinkedHashMap<String, Pair<Long, List<CatalogHit>>>()
 
     suspend fun search(text: String): List<CatalogHit> {
@@ -141,6 +142,42 @@ class Catalog(
             if (isbn == null || hits.isNotEmpty()) verified + hits.filterNot { item -> verified.any { it.book.isbn == item.book.isbn } }
             else listOfNotNull(brazilianHit(fetch("https://brasilapi.com.br/api/isbn/v1/$isbn".toHttpUrl()), isbn))
         }
+    }
+
+    // Called only after the reader explicitly submits the search field. Additional
+    // private metadata is used to order the results on the device.
+    suspend fun identify(original: Book, text: String): List<CatalogHit> {
+        val query = text.trim()
+        require(query.length in 1..200)
+        val isbn = normalizeIsbn(query)
+        val verified = publisherMatches(query).filter { it.book.format == original.format }
+        if (isbn != null && verified.isNotEmpty()) return verified
+        val url = if (isbn == null) "$BAU/works/editions".toHttpUrl().newBuilder()
+            .addQueryParameter("q", query).addQueryParameter("size", "8").build()
+        else "$BAU/editions?isbn=$isbn".toHttpUrl()
+        var unavailable = false
+        val regional = try {
+            cached("$url|${original.format}") {
+                val response = fetch(url)
+                val nested = if (isbn == null) response else JSONObject().put("results",
+                    JSONArray().put(JSONObject().put("editions", response.optJSONArray("results"))))
+                bauHits(nested, original.format).filter { isbn == null || it.book.isbn == isbn }
+            }
+        } catch (_: IOException) { unavailable = true; emptyList() }
+        val other = if (original.format != Format.PRINT || (isbn != null && regional.isNotEmpty())) emptyList()
+            else try { search(query) } catch (e: IOException) {
+                if (regional.isEmpty() && verified.isEmpty()) throw e
+                emptyList()
+            }
+        fun matches(a: String, b: String) = a.isNotBlank() && a.searchKey() == b.searchKey()
+        val results = (verified + regional + other).filter { it.book.isbn.isNotBlank() }
+            .distinctBy { it.book.isbn }.sortedByDescending { (candidate) ->
+                listOf(matches(original.title, candidate.title), matches(original.author, candidate.author),
+                    matches(original.publisher, candidate.publisher), matches(original.language, candidate.language),
+                    original.year != null && original.year == candidate.year).count { it }
+            }
+        if (unavailable && results.isEmpty()) throw IOException("No edition service available")
+        return results
     }
 
     // Search often omits page counts and credits. Only request the selected record.
@@ -191,18 +228,5 @@ class Catalog(
         }
     }
 
-    private suspend fun fetch(url: HttpUrl): JSONObject {
-        val elapsed = (System.nanoTime() - lastCall) / 1_000_000
-        if (lastCall != 0L && elapsed < 1050) delay(1050 - elapsed)
-        lastCall = System.nanoTime()
-        val request = Request.Builder().url(url).header("Accept", "application/json")
-            .header("User-Agent", "ReadingMax/0.2 (https://github.com/brunoproencadev/reading-max)").build()
-        http.newCall(request).execute().use { response ->
-            if (response.code == 404) return JSONObject()
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val body = response.body ?: throw IOException("Missing catalog response")
-            if (body.source().request(2_000_001L)) throw IOException("Catalog response too large")
-            return JSONObject(body.string())
-        }
-    }
+    private suspend fun fetch(url: HttpUrl) = CatalogHttp.json(url, http = http)
 }

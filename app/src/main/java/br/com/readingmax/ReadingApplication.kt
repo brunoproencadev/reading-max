@@ -8,8 +8,12 @@ import br.com.readingmax.data.LibraryRepository
 import br.com.readingmax.data.PhotoFiles
 import br.com.readingmax.data.ReadingDatabase
 import br.com.readingmax.domain.ClockSample
+import br.com.readingmax.data.artwork.artworkClient
+import coil.ImageLoader
+import coil.ImageLoaderFactory
 
-class ReadingApplication : Application() {
+class ReadingApplication : Application(), ImageLoaderFactory {
+    override fun newImageLoader() = ImageLoader.Builder(this).okHttpClient { artworkClient() }.build()
     internal val database by lazy { Room.databaseBuilder(this, ReadingDatabase::class.java, "reading-max.db").build() }
     val repository by lazy { LibraryRepository(database, PhotoFiles(this)) }
 

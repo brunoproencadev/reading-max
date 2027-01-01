@@ -14,6 +14,28 @@ class LibraryConflict(val issue: Issue) : IllegalStateException(issue.name)
 
 class LibraryRepository(private val db: ReadingDatabase, private val photos: PhotoFiles) {
     private val dao = db.library()
+
+    // Linking an unidentified copy never edits its reading, photos or active session.
+    suspend fun identify(expected: Book, selected: Book) = db.withTransaction {
+        require(expected.isbn.isBlank() && selected.format == expected.format)
+        val isbn = requireNotNull(normalizeIsbn(selected.isbn))
+        if (dao.book(expected.id)?.book != expected) throw LibraryConflict(Issue.OUTDATED)
+        if (dao.books().any { it.book.isbn == isbn }) throw LibraryConflict(Issue.DUPLICATE)
+        val updated = expected.copy(
+            isbn = isbn,
+            author = expected.author.ifBlank { selected.author },
+            publisher = expected.publisher.ifBlank { selected.publisher },
+            language = expected.language.ifBlank { selected.language },
+            year = expected.year ?: selected.year,
+            translator = expected.translator ?: selected.translator,
+            illustrator = expected.illustrator ?: selected.illustrator,
+            coverUrl = selected.coverUrl, source = selected.source,
+        )
+        updated.validate()
+        db.artwork().clear(expected.id)
+        dao.saveBook(BookRow(updated))
+    }
+
     val library = db.invalidationTracker
         .createFlow("plans", "preferences", "books", "readings", "sessions", "timer", "entries", "attempts")
         .map { snapshot() }

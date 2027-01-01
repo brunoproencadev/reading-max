@@ -1,6 +1,8 @@
 package br.com.readingmax.data
 
 import android.os.Looper
+import br.com.readingmax.ReadingApplication
+import br.com.readingmax.domain.*
 import br.com.readingmax.ui.StoryOptions
 import br.com.readingmax.ui.renderStory
 import br.com.readingmax.ui.writePng
@@ -25,6 +27,42 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LiveCatalogTest {
+    @Test fun completesExistingBooksAndRetainsTheirFacesOffline() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as ReadingApplication
+        val dir = File("build/preview/resolved").apply { mkdirs() }
+        val result = async(Dispatchers.IO) {
+            val resolver = app.editionResolver()
+            val before = app.artworkCoverage(editionMatrix)
+            editionMatrix.forEachIndexed { index, book ->
+                app.repository.saveBook(book, Reading(bookId = book.id, status = ReadingStatus.WISHLIST))
+                val initial = app.loadArtwork(book, 240, offline = true)
+                resolver.resolve(book, initial)
+                app.imageLoader.memoryCache?.clear()
+                val cached = app.loadArtwork(book, 420, offline = true)
+                val file = File(dir, "$index.png")
+                if (cached.front == null) file.delete() else cached.front.writePng(file.outputStream())
+                val states = app.database.artwork().forBook(book.id).joinToString { row ->
+                    "${row.face}=${row.outcome}(${row.selection.selected?.origin ?: row.selection.options.map { it.type }})"
+                }
+                println("RESOLVED $index ${book.isbn} offline=${cached.origin} side=${cached.spineOrigin} $states")
+                if (book.isbn.isEmpty()) assertNull(cached.front)
+            }
+            val after = app.artworkCoverage(editionMatrix)
+            println("PRINT before=${before.withoutFront} after=${after.withoutFront} side=${after.withoutSpine} both=${after.both}")
+            assertEquals(24, app.repository.snapshot().books.size)
+            assertTrue("Expected additional covers", after.withoutFront < 7)
+            assertEquals(CoverOrigin.BAU, after.entries[8].front)
+            assertEquals(CoverOrigin.BAU, after.entries[14].front)
+            assertEquals(CoverOrigin.PUBLISHER, after.entries.first().front)
+            assertEquals(1, after.missingDigital)
+        }
+        while (!result.isCompleted) {
+            shadowOf(Looper.getMainLooper()).idle()
+            delay(15)
+        }
+        result.await()
+    }
+
     @Test fun publicSampleWithExistingIsbns() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
         val output = File("build/preview/matrix").apply { mkdirs() }
