@@ -120,6 +120,7 @@ class ReadingMaxTest {
         await("Sem lombada · 1")
         await("Com as duas · 0")
         click("Confirmar edição")
+        click("Encontrar edição")
         await("Título, autor ou ISBN")
         compose.onNode(hasSetTextAction() and hasText("Título, autor ou ISBN")).assertTextContains("O vale dos girassóis")
         enter("Título, autor ou ISBN", "978-65-6005-016-7")
@@ -858,6 +859,45 @@ class ReadingMaxTest {
         assertEquals(ReadingStatus.FINISHED, state.readings.single().status)
     }
 
+    @Test fun filteredQueueSkipsResumesAndApprovesOnlyTheSelectedMissingFace() {
+        seedBooks(3)
+        val books = runBlocking { repository.snapshot().books }
+        runBlocking { repository.setPhoto(books.last(), Face.SPINE,
+            Bitmap.createBitmap(60, 400, Bitmap.Config.ARGB_8888)) }
+        tab("Estante")
+        icon("Filtros")
+        click("Completar imagens da estante")
+        await("Sem capa · 3")
+        await("Sem lombada · 2")
+        click("Sem lombada")
+        click("Completar em sequência")
+        await("Lombada · 1 de 2")
+        await(books.first().title)
+        click("Pular esta foto")
+        await(books[1].title)
+        icon("Voltar")
+        click("Completar em sequência")
+        await(books[1].title)
+        val uri = Uri.parse("content://example.test/album/spine-02")
+        val stream = java.io.ByteArrayOutputStream()
+        Bitmap.createBitmap(50, 540, Bitmap.Config.ARGB_8888).writePng(stream)
+        shadowOf(compose.activity.contentResolver).registerInputStreamSupplier(uri) { stream.toByteArray().inputStream() }
+        click("Escolher uma foto")
+        val picker = shadowOf(compose.activity).nextStartedActivityForResult
+        compose.runOnIdle {
+            compose.activity.activityResultRegistry.dispatchResult(picker.requestCode, Activity.RESULT_OK, Intent().setData(uri))
+        }
+        click("Conferir recorte")
+        click("Usar esta foto")
+        await("Sem lombada · 1")
+        await("Sem capa · 3")
+        val library = runBlocking { repository.snapshot() }
+        assertEquals(3, library.books.size)
+        assertEquals(null, library.byBook[books.first().id]!!.spinePhoto)
+        assertEquals(null, library.byBook[books[1].id]!!.frontPhoto)
+        requireNotNull(library.byBook[books[1].id]!!.spinePhoto)
+    }
+
     @Test fun photoPickerAndSpinePreviewSurviveRotationUntilThePhotoIsApproved() {
         seedBooks()
         click("O vale dos girassóis")
@@ -878,7 +918,8 @@ class ReadingMaxTest {
         click("Girar 90°")
         click("Ajuste fino")
         compose.activityRule.scenario.recreate()
-        await("Bordas esquerda e direita")
+        await("Superior esquerdo")
+        await("Posição horizontal")
         click("Conferir recorte")
         compose.activityRule.scenario.recreate()
         assertEquals(null, runBlocking { repository.snapshot().books.single().spinePhoto })

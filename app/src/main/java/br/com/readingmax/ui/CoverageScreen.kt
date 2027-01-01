@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,14 +26,16 @@ internal fun CoverageScreen(
     back: () -> Unit,
     identify: (String) -> Unit,
     edit: (String) -> Unit,
+    start: (ImageFilter) -> Unit,
 ) {
+    var filter by rememberSaveable { mutableStateOf(ImageFilter.ALL) }
     val context = LocalContext.current
     val index = queue.index
+    val inspected = remember(books) { mutableMapOf<String, BookImages>() }
     val coverage by produceState<ArtworkCoverage?>(null, books, index) {
-        val previous = value?.entries?.associateBy { it.book }
         value = ArtworkCoverage(books.map { book ->
-            previous?.get(book)?.takeIf { it.records == index[book.id].orEmpty() }
-                ?: context.inspectImages(book, index[book.id].orEmpty())
+            inspected[book.id]?.takeIf { it.records == index[book.id].orEmpty() }
+                ?: context.inspectImages(book, index[book.id].orEmpty()).also { inspected[book.id] = it }
         })
     }
     LazyColumn(
@@ -40,7 +43,6 @@ internal fun CoverageScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { PageHeader(stringResource(R.string.image_inventory), back) }
-        item { SearchControls(queue, books.any { it.isbn.isNotBlank() }) }
         val report = coverage
         if (report == null) {
             item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -61,8 +63,22 @@ internal fun CoverageScreen(
                 Hint(stringResource(R.string.digital_missing_count, report.missingDigital))
             }
         }
-        if (report.pending.isEmpty()) item { Text(stringResource(R.string.images_complete)) }
-        items(report.pending, key = { it.book.id }) { entry ->
+        item { SearchControls(queue, books.any { it.isbn.isNotBlank() }) }
+        val shown = report.pending.filter(filter::includes)
+        if (report.pending.isNotEmpty()) item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ImageFilter.entries.forEach { option ->
+                    Choice(stringResource(option.label), option == filter) { filter = option }
+                }
+            }
+            if (shown.isNotEmpty() && filter != ImageFilter.IDENTIFY) {
+                Secondary(R.string.images_sequence) { start(filter) }
+            }
+        }
+        if (shown.isEmpty()) item {
+            Text(stringResource(if (report.pending.isEmpty()) R.string.images_complete else R.string.images_no_match))
+        }
+        items(shown, key = { it.book.id }) { entry ->
             Column {
                 HorizontalDivider()
                 Spacer(Modifier.height(12.dp))
@@ -81,7 +97,7 @@ internal fun CoverageScreen(
                 }
                 FlowRow {
                     if (entry.needsEdition) TextButton(onClick = { identify(entry.book.id) }) {
-                        Text(stringResource(R.string.check_edition))
+                        Text(stringResource(R.string.identify_action))
                     }
                     TextButton(onClick = { edit(entry.book.id) }) { Text(stringResource(R.string.artwork)) }
                 }

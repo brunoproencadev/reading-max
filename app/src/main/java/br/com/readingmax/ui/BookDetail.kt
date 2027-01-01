@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import br.com.readingmax.LibraryViewModel
+import br.com.readingmax.data.CoverOrigin
 import br.com.readingmax.data.withPublisherCredits
 import java.time.LocalDate
 
@@ -99,6 +100,11 @@ fun BookDetail(
                 if (book.isbn.isNotEmpty()) Hint(stringResource(R.string.named_field, stringResource(R.string.isbn), book.isbn))
                 if (book.source.isNotEmpty()) Hint(stringResource(R.string.edition_source, book.source))
                 CoverSource(art)
+                if (book.format == Format.PRINT && art != null) Hint(stringResource(when (art.spineOrigin) {
+                    CoverOrigin.PHOTO -> R.string.spine_photo
+                    null -> R.string.spine_missing
+                    else -> R.string.spine_original
+                }))
                 TextButton(onClick = artwork) {
                     Icon(painterResource(R.drawable.ic_photo), null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))

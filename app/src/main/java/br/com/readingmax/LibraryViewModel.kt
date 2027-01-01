@@ -10,6 +10,7 @@ import br.com.readingmax.data.Catalog
 import br.com.readingmax.data.LibraryConflict
 import br.com.readingmax.data.LibraryRepository
 import br.com.readingmax.data.EditionArtworkRow
+import br.com.readingmax.data.FaceCrop
 import br.com.readingmax.data.artwork.EditionImage
 import br.com.readingmax.data.editionResolver
 import br.com.readingmax.domain.Book
@@ -36,8 +37,8 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
     private var refresh: Job? = null
     internal val artwork = ArtworkQueue(app, viewModelScope) { state.value?.let(::refreshWidgets) }
 
-    internal fun selectArtwork(book: Book, row: EditionArtworkRow, image: EditionImage, done: () -> Unit) {
-        save(done) { app.editionResolver().choose(book, row, image) }
+    internal fun selectArtwork(book: Book, row: EditionArtworkRow, image: EditionImage, crop: FaceCrop?, done: () -> Unit) {
+        save(done) { app.editionResolver().choose(book, row, image, crop) }
     }
 
     fun setWidgetPrivacy(hidden: Boolean) {

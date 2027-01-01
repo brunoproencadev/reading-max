@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import br.com.readingmax.R
 import br.com.readingmax.LocalArtworkQueue
 import br.com.readingmax.data.*
-import br.com.readingmax.data.artwork.EditionImage
+import br.com.readingmax.LibraryViewModel
 import br.com.readingmax.domain.Book
 
 @Composable
@@ -55,18 +55,34 @@ internal fun CoverSource(art: Artwork?, modifier: Modifier = Modifier) {
 internal fun ArtworkScreen(
     book: Book,
     back: () -> Unit,
-    resolve: (Boolean) -> Unit,
-    choose: (EditionArtworkRow, EditionImage, () -> Unit) -> Unit,
-    change: (Face, Bitmap?, () -> Unit) -> Unit,
+    model: LibraryViewModel,
+    step: CaptureStep? = null,
 ) {
-    var face by rememberSaveable(book.id) { mutableStateOf(Face.FRONT) }
-    val draft = photoDraft("artwork")
+    var face by rememberSaveable(book.id) { mutableStateOf(step?.face ?: Face.FRONT) }
+    val draft = photoDraft("artwork", clearOnExit = step != null)
+    val next = {
+        draft.clear()
+        step?.next?.invoke()
+        Unit
+    }
     var removing by remember { mutableStateOf(false) }
+    var galleryUrl by rememberSaveable(book.id, face) { mutableStateOf<String?>(null) }
+    val entry = LocalArtworkQueue.current?.index?.get(book.id)?.firstOrNull { it.face == face }
+    val gallery = entry?.selection?.options?.find { it.url == galleryUrl }
+    if (gallery != null) {
+        GalleryEditor(book, face, gallery, { galleryUrl = null }) { bounds ->
+            model.selectArtwork(book, entry, gallery, bounds) {
+                galleryUrl = null
+                next()
+            }
+        }
+        return
+    }
     if (draft.waitForPhoto()) return
     val source = draft.source
     if (source != null) {
         PhotoCrop(source, face, draft::clear) { crop ->
-            change(crop.face, crop.image, draft::clear)
+            model.save(next) { setPhoto(book, crop.face, crop.image) }
         }
         return
     }
@@ -74,13 +90,25 @@ internal fun ArtworkScreen(
     if (removing) ConfirmDelete(stringResource(R.string.art_delete_title),
         stringResource(R.string.art_delete_hint), { removing = false }) {
         removing = false
-        change(face, null) {}
+        model.save { setPhoto(book, face, null) }
     }
     Page {
-        PageHeader(stringResource(R.string.artwork), back)
-        FaceChoice(face) { face = it }
         val front = face == Face.FRONT
         val image = if (front) art?.front else art?.spine
+        if (step == null) {
+            PageHeader(stringResource(R.string.artwork), back)
+            FaceChoice(face) { face = it }
+        } else {
+            val label = stringResource(if (front) R.string.front else R.string.spine)
+            PageHeader(stringResource(R.string.images_step, label, step.number, step.total), back)
+            Text(book.title, style = MaterialTheme.typography.headlineLarge)
+            Hint(listOf(book.author, book.publisher, book.isbn).filter(String::isNotBlank).joinToString(" · "))
+            if (image != null) {
+                Hint(stringResource(R.string.images_resolved))
+                Primary(R.string.images_next, onClick = next)
+                return@Page
+            }
+        }
         when {
             image != null -> Image(image.asImageBitmap(), book.title, Modifier.fillMaxWidth().height(238.dp))
             art == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -91,13 +119,15 @@ internal fun ArtworkScreen(
             if (art?.spineOrigin == CoverOrigin.PHOTO) R.string.spine_photo else R.string.spine_original))
         val selected = if (front) art?.frontImage else art?.spineImage
         selected?.let { SourceLink(it) }
-        val entry = LocalArtworkQueue.current?.index?.get(book.id)?.firstOrNull { it.face == face }
-        if (entry != null && book.photo(face) == null) ImageReview(book, entry) { choice ->
-            choose(entry, choice) {}
+        if (entry != null && book.photo(face) == null) ImageReview(book, entry, { galleryUrl = it.url }) { choice ->
+            model.selectArtwork(book, entry, choice, null, next)
         }
-        if (front && book.hasUnconfirmedCover && book.frontPhoto == null) LegacyCover(book, resolve)
+        if (front && book.hasUnconfirmedCover && book.frontPhoto == null) LegacyCover(book) { accepted ->
+            model.save { resolveLegacyCover(book, accepted) }
+        }
         Text(stringResource(if (front) R.string.art_front_hint else R.string.art_spine_hint))
         PhotoInput(draft::start)
+        if (step != null) Secondary(R.string.images_skip, next)
         Hint(stringResource(R.string.art_private))
         if (book.photo(face) != null) {
             TextButton(onClick = { removing = true }) {

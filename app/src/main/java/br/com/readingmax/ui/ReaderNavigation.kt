@@ -112,7 +112,13 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 }
             }
             composable("images") {
-                CoverageScreen(library.books, model.artwork, back, { open("identify/$it") }, { open("artwork/$it") })
+                CoverageScreen(library.books, model.artwork, back, { open("identify/$it") }, { open("artwork/$it") }) {
+                    open("capture/${it.name}")
+                }
+            }
+            composable("capture/{filter}") { route ->
+                val filter = ImageFilter.entries.find { it.name == route.arguments?.getString("filter") }
+                CaptureSequence(library.books, filter ?: ImageFilter.ALL, model, back)
             }
             composable("identify/{id}") { route ->
                 val book = library.byBook[route.arguments?.getString("id")]
@@ -152,11 +158,7 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
             composable("artwork/{id}") { route ->
                 val book = library.byBook[route.arguments?.getString("id")]
                 if (book != null) {
-                    ArtworkScreen(book, back,
-                        choose = { row, image, done -> model.selectArtwork(book, row, image, done) },
-                        resolve = { accept -> model.save { resolveLegacyCover(book, accept) } },
-                        change = { face, image, done -> model.save(done) { setPhoto(book, face, image) } },
-                    )
+                    ArtworkScreen(book, back, model)
                 } else MissingItem(back)
             }
             composable("story/{id}") { route ->

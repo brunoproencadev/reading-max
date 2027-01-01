@@ -51,6 +51,7 @@ class CatalogFlowTest {
 
     private fun result(text: String) {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Resultados").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
         compose.onNodeWithText(text).performClick()
     }
@@ -100,6 +101,37 @@ class CatalogFlowTest {
         assertEquals(Face.SPINE, result.face)
         assertEquals(74, result.image.width)
         assertEquals(512, result.image.height)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun fourCornersStayOnTheChosenFaceAcrossAPreviewAndRotation() {
+        val photo = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.BLUE)
+            android.graphics.Canvas(this).drawRect(74f, 330f, 108f, 400f, android.graphics.Paint().apply {
+                color = android.graphics.Color.YELLOW
+            })
+        }
+        val cut = br.com.readingmax.data.FaceCrop(listOf(.17f,.05f,.28f,.035f,.28f,.98f,.17f,.95f))
+        var approved: br.com.readingmax.data.FaceCrop? = null
+        val restore = StateRestorationTester(compose)
+        restore.setContent {
+            ReadingTheme(false) {
+                br.com.readingmax.ui.CropEditor(photo, Face.SPINE, cut, "A edição", {}) { _, _, value ->
+                    approved = value
+                }
+            }
+        }
+        fun click(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        click("Ajuste fino")
+        click("Inferior direito")
+        click("Conferir recorte")
+        assertNull(approved)
+        restore.emulateSavedInstanceStateRestore()
+        click("Voltar ao recorte")
+        click("Conferir recorte")
+        click("Confirmar lombada")
+        assertEquals(cut, approved)
     }
 
     @Test
