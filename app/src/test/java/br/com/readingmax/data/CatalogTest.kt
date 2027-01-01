@@ -23,9 +23,28 @@ class CatalogTest {
         assertEquals(2002, hit.book.year)
         assertEquals("9788525406798", hit.book.isbn)
         assertEquals(null, hit.book.length)
-        assertTrue("10558903" in hit.book.coverUrl)
+        assertEquals("https://covers.openlibrary.org/b/id/10558903-L.jpg?default=false", hit.book.coverUrl)
         assertTrue(searchHits(sample, "9780306406157").isEmpty())
         assertTrue(searchHits(JSONObject(), null).isEmpty())
+    }
+
+    @Test fun workOnlyResultsNeverPretendToHaveTheCoverOfASpecificEdition() {
+        sample.getJSONArray("docs").getJSONObject(0).remove("editions")
+        assertEquals("", searchHits(sample, null).single().book.coverUrl)
+        val editions = editions(JSONObject("""{"entries":[
+            {"title":"O vale","covers":[-1,421],"isbn_13":["9788525406798"]},
+            {"title":"O vale","covers":[611],"isbn_13":["9780306406157"]}]}"""), "Ana")
+        assertEquals("https://covers.openlibrary.org/b/id/421-L.jpg?default=false", editions[0].book.coverUrl)
+        assertEquals("https://covers.openlibrary.org/b/id/611-L.jpg?default=false", editions[1].book.coverUrl)
+    }
+
+    @Test fun triesTheSpecificEditionThenOnlyItsExactIsbn() {
+        val book = searchHits(sample, null).single().book
+        assertEquals(listOf("https://covers.openlibrary.org/b/id/10558903-L.jpg?default=false",
+            "https://covers.openlibrary.org/b/isbn/9788525406798-L.jpg?default=false"),
+            book.coverCandidates().map { it.url })
+        assertEquals(listOf(CoverOrigin.ISBN), book.copy(coverUrl = "").coverCandidates().map { it.origin })
+        assertTrue(book.copy(coverUrl = "https://example.org/a.jpg", isbn = "oops").coverCandidates().isEmpty())
     }
 
     @Test fun exactIsbnCanMatchAnEditionOtherThanTheFirst() {
@@ -45,6 +64,57 @@ class CatalogTest {
         assertNull(hit.book.year)
         assertEquals("", hit.book.coverUrl)
         assertNull(brazilianHit(brazil, "9788525406798"))
+    }
+
+    @Test fun preservesNamesWhenTheEditionIsTheOnlySourceOfAuthorship() {
+        val item = JSONObject("""{"entries":[{"title":"O jardim","contributors":[
+            {"role":"Author","name":"Ana"},{"role":"Autora","name":"Clara"},
+            {"role":"Translator","name":"Clara"},{"role":"Illustrator","name":"Paula"},
+            {"name":"Rui"},{"name":"Rui"},{"role":"Prefácio","name":"Maria"},{"name":""}]}]}""")
+        val book = editions(item, "").single().book
+        assertEquals("Ana, Clara", book.author)
+        assertEquals("Clara", book.translator)
+        assertEquals("Paula", book.illustrator)
+        assertEquals("Rui, Maria", book.otherCredits)
+        assertEquals("Ana, Clara", editions(item, "Ana, Paula").single().book.author)
+    }
+
+    @Test fun separatesOnlyExplicitlyCreditedContributors() {
+        val item = JSONObject("""{"entries":[{"title":"O jardim","contributors":[
+            {"role":"Translator","name":"Lia"},{"role":"Ilustração","name":"Paula"},
+            {"role":"Support","name":"Rui"}]}]}""")
+        val book = editions(item, "Ana, Lia, Paula, Rui").single().book
+        assertEquals("Ana, Rui", book.author)
+        assertNull(book.otherCredits)
+        assertEquals("Lia", book.translator)
+        assertEquals("Paula", book.illustrator)
+        assertEquals("Ana, Lia", editions(JSONObject("""{"entries":[{"title":"O jardim"}]}"""),
+            "Ana, Lia").single().book.author)
+    }
+
+    @Test fun onlyVerifiedPublisherRecordsResolveMissingCoversAndCredits() {
+        val record = JSONObject("""{"isbn":"9786555114744","title":"O Leão, a Feiticeira e o Guarda-roupa",
+            "publisher":"HarperCollins Brasil","authors":["C. S. Lewis", "Ronald Kyrmse", "Pauline Baynes"]}""")
+        val hit = brazilianHit(record, "9786555114744")!!.book
+        assertEquals("C. S. Lewis", hit.author)
+        assertEquals("Ronald Kyrmse", hit.translator)
+        assertEquals("Pauline Baynes", hit.illustrator)
+        assertTrue(hit.coverCandidates().first().url.startsWith("https://harpercollins.com.br/cdn/shop/files/9786555114744_"))
+        val other = brazilianHit(record.put("isbn", "9780306406157"), "9780306406157")!!.book
+        assertEquals("C. S. Lewis, Ronald Kyrmse, Pauline Baynes", other.author)
+        assertNull(other.translator)
+        assertEquals(listOf(CoverOrigin.ISBN), other.coverCandidates().map { it.origin })
+        assertEquals("Meu cadastro", hit.copy(author = "Meu cadastro").withPublisherCredits().author)
+        assertEquals("9786555114744", publisherMatches("978-65-5511-474-4").single().book.isbn)
+        assertEquals("9786555114744", publisherMatches("narnia").single().book.isbn)
+        assertTrue(publisherMatches("9780306406157").isEmpty())
+    }
+
+    @Test fun lookupWindowDoesNotExhaustIsbnServiceWhenScrollingALargeShelf() {
+        val window = IsbnWindow()
+        repeat(90) { assertTrue(window.reserve(1L)) }
+        assertFalse(window.reserve(300_000L))
+        assertTrue(window.reserve(300_001L))
     }
 
     @Test fun otherEditionsPreferPortugueseWithoutAssumingTheWorkHasOneIsbn() {

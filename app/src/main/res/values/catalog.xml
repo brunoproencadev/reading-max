@@ -1,13 +1,19 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="catalog_label">Título, autor ou ISBN</string>
     <string name="catalog_pick">Confira a edição</string>
-    <string name="catalog_note">A busca envia o texto informado à Open Library. Para ISBN sem resultado, consultamos também a BrasilAPI.</string>
+    <string name="catalog_results">Resultados</string>
+    <string name="catalog_alternative">Escolher outra edição</string>
+    <string name="catalog_confirm">Adicionar à estante</string>
+    <string name="catalog_personal">Minha leitura</string>
+    <string name="catalog_no_edition">Sugestão sem edição definida. Você pode escolher um exemplar agora ou guardar o título para depois.</string>
+    <string name="catalog_note">A busca pode consultar a Open Library e a BrasilAPI. As capas vêm da edição na Open Library ou da ficha da editora. Suas fotos ficam no aparelho.</string>
     <string name="catalog_manual">Cadastrar manualmente</string>
     <string name="catalog_error">Não foi possível consultar o catálogo. Verifique a conexão ou faça o cadastro manual.</string>
     <string name="catalog_none">Nenhuma edição encontrada. Tente outro título ou digite o ISBN.</string>
     <string name="catalog_invalid">O ISBN parece incompleto ou inválido. Confira os números antes de buscar.</string>
     <string name="catalog_go">Buscar</string>
     <string name="catalog_loading">Buscando edições…</string>
+    <string name="catalog_skip">Continuar com os dados disponíveis</string>
     <string name="catalog_add">Usar esta edição</string>
     <string name="catalog_isbn">Mesmo ISBN</string>
     <string name="catalog_pages">%1$d pág.</string>

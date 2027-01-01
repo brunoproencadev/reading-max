@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import br.com.readingmax.LibraryViewModel
+import br.com.readingmax.data.withPublisherCredits
 import java.time.LocalDate
 
 @Composable
@@ -28,6 +29,7 @@ fun BookDetail(
     model: LibraryViewModel,
     back: () -> Unit,
     edit: () -> Unit,
+    artwork: () -> Unit,
     timer: () -> Unit,
     manual: () -> Unit,
     editSession: (String) -> Unit,
@@ -40,6 +42,7 @@ fun BookDetail(
     val running = volume == library.active
     var removing by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     if (removing) ConfirmDelete(
         stringResource(R.string.remove_book), stringResource(R.string.delete_book), { removing = false },
     ) {
@@ -66,17 +69,43 @@ fun BookDetail(
             PageHeader(stringResource(reading.status.label), back) {
                 ActionIcon(R.drawable.ic_cards, R.string.notebook_book, notebook)
                 if (!running) {
-                    ActionIcon(R.drawable.ic_edit, R.string.book_edit, edit)
-                    ActionIcon(R.drawable.ic_trash, R.string.remove_book) { removing = true }
+                    Box {
+                        ActionIcon(R.drawable.ic_more, R.string.book_options) { menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.book_edit)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
+                                onClick = { menu = false; edit() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.book_delete), color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; removing = true },
+                            )
+                        }
+                    }
                 }
             }
-            BookCover(book, Modifier.width(148.dp).align(Alignment.CenterHorizontally))
-            Text(book.title, style = MaterialTheme.typography.headlineLarge)
-            Text(book.author.ifBlank { stringResource(R.string.unknown_author) }, style = MaterialTheme.typography.titleMedium)
-            Hint(listOf(stringResource(book.format.label), book.genre, book.publisher, book.year?.toString().orEmpty(),
-                book.language).filter(String::isNotBlank).joinToString(" · "))
-            if (book.isbn.isNotEmpty()) Hint(stringResource(R.string.named_field, stringResource(R.string.isbn), book.isbn))
-            if (book.source.isNotEmpty()) Hint(stringResource(R.string.edition_source, book.source))
+            val art = rememberArtwork(book, 960)
+            InspectBook(book, art)
+            val credits = book.withPublisherCredits()
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(book.title, style = MaterialTheme.typography.headlineLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(credits.author.ifBlank { stringResource(R.string.unknown_author) }, style = MaterialTheme.typography.titleMedium)
+                EditionCredits(credits)
+                Hint(listOf(stringResource(book.format.label), book.genre, book.publisher, book.year?.toString().orEmpty(),
+                    book.language).filter(String::isNotBlank).joinToString(" · "))
+                if (book.isbn.isNotEmpty()) Hint(stringResource(R.string.named_field, stringResource(R.string.isbn), book.isbn))
+                if (book.source.isNotEmpty()) Hint(stringResource(R.string.edition_source, book.source))
+                CoverSource(art)
+                TextButton(onClick = artwork) {
+                    Icon(painterResource(R.drawable.ic_photo), null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (art != null && art.front == null) R.string.add_cover else R.string.artwork))
+                }
+            }
+            HorizontalDivider()
             if (finished) {
                 reading.finishedOn?.let { Text(stringResource(R.string.completed_date, LocalDate.ofEpochDay(it).label())) }
                 Review(reading, { story(reading.id) }) { stars, note -> model.save { rate(reading.id, stars, note) } }

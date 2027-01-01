@@ -104,7 +104,11 @@ fun BackupControls(library: Library, model: LibraryViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.archive_preview, archive.books.size, archive.sessions.size, archive.entries.size))
-                    Text(stringResource(if (fresh) R.string.archive_empty else R.string.archive_merge))
+                    Text(stringResource(when {
+                        fresh -> R.string.archive_empty
+                        onboarding -> R.string.archive_no_plan
+                        else -> R.string.archive_merge
+                    }))
                 }
             },
             confirmButton = {

@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.readingmax"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -24,6 +24,11 @@ android {
     }
     buildFeatures { compose = true }
     testOptions.unitTests.isIncludeAndroidResources = true
+
+    // Keep requests to external book services out of the regular test suite.
+    if (providers.gradleProperty("liveCatalog").orNull == "true") {
+        sourceSets.getByName("test").java.srcDir("src/liveCatalog/java")
+    }
 }
 
 ksp {
@@ -40,6 +45,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.room.runtime)
     implementation(libs.coil)
+    implementation(libs.exif)
     implementation(libs.okhttp)
     implementation(libs.mlkit.barcode)
     implementation(libs.mlkit.text)

@@ -2,7 +2,9 @@
 
 O quadro mantém as dependências e os critérios do plano inicial. Os tamanhos S, M e L são relativos. Os testes de interface usam Robolectric. Os critérios que dependem de celular, contas ou uso prolongado continuam abertos.
 
-## Situação da versão pessoal 0.1.0
+## Situação da versão pessoal 0.2.0
+
+A [issue #1](https://github.com/brunoproencadev/reading-max/issues/1) reúne a revisão enviada, os resultados de cada etapa e as verificações pendentes. A branch é [`feat/edicao-estante-story`](https://github.com/brunoproencadev/reading-max/tree/feat/edicao-estante-story). O APK de depuração é para uso pessoal.
 
 | Recortes | Entrega local | Validação que falta |
 | --- | --- | --- |
@@ -10,7 +12,7 @@ O quadro mantém as dependências e os critérios do plano inicial. Os tamanhos 
 | 02–03, 06, 21–22 | Catálogo com busca e confirmação, fotografia de um livro, EAN-13 e OCR local. Decodificação de fotos e seleção de texto testadas. | Executar o ML Kit em dispositivo, avaliar 30 livros do acervo e separar acerto de título e edição. |
 | 04–05, 07–11 | Primeiro plano, acervo, sessões, cronômetro com recuperação, previsões e painel. Jornada offline até o primeiro Story verificada. | Reiniciar o aparelho durante uma leitura e observar o uso cotidiano. |
 | 12 | Exportação JSON com restauração em transação e teste de conflitos. | Transferir uma cópia real para outro Android. |
-| 15–18 | Estante visual e lista, três ambientes, ordem persistente, releitura, estrelas, avaliações e dois modelos de Story. | Conferir acessibilidade e compartilhamento em aplicativos instalados. |
+| 15–18 | Estante com capas, vista mista, lombadas e lista, três ambientes, ordem persistente, releitura, estrelas, avaliações e dois modelos de Story. | Conferir acessibilidade e compartilhamento em aplicativos instalados. |
 | 19–20 | Três widgets e aviso opcional de leitura e revisão. Testes de layout, permissão, privacidade, horários e cancelamento. | Validar redimensionamento e entrega em um launcher real. |
 | 24–26 | Sugestões locais, notas, trechos digitados, resumos, cartões e revisões espaçadas. | Avaliar a seleção com uso real. Captura de trechos por foto permanece pendente. |
 | 13–14, 23, 27–32 | Fases futuras de sincronização, captura em lote, importação de trechos, IA e perfis públicos. | Dependências e critérios abaixo. |
@@ -20,19 +22,21 @@ Ver o [guia da versão Android](../docs/android.md) para executar os testes e o 
 
 ## Edições físicas e experiência visual
 
-A [proposta visual](visual-edicao-e-story.md) define os estados de cada tela e os critérios de fidelidade. Cada recorte deve deixar o app executável. Publicar os commits da etapa no GitHub antes de iniciar a seguinte.
+A [especificação visual](visual-edicao-e-story.md) orienta a versão 0.2.0. Os registros a seguir identificam a primeira implementação de cada etapa e as correções posteriores.
 
-| ID | Entrega | Dep. | Verificação | Commit previsto |
-| --- | --- | --- | --- | --- |
-| V1 | Confirmar a edição com dados preenchidos e fluxo separado de correção. | — | Testar busca, edição alternativa, ISBN duplicado e cadastro manual. Adicionar uma edição encontrada sem editar título ou autoria. | `feat(acervo): simplifica a confirmação da edição` |
-| V2 | Resolver a capa por edição e vincular fotos recortadas de capa e lombada. | V1 | Conferir duas edições da mesma obra, ausência de capa, foto inválida, reabertura offline e migração da biblioteca. | `feat(capas): vincula imagens à edição confirmada` |
-| V3 | Renderizar o exemplar tridimensional na estante e no detalhe. | V2 | Comparar o render com o exemplar físico, conferir proporções e sombra de contato. Verificar listas, widgets, rolagem e alternativa acessível. | `feat(estante): renderiza exemplares em três dimensões` |
-| V4 | Usar o exemplar tridimensional no Story e tornar a frase de abertura opcional. | V3 | Conferir os dois modelos, títulos longos e prévia igual ao PNG. Com a frase desligada, verificar a composição sem o espaço reservado. | `feat(story): destaca o exemplar e permite ocultar a frase de abertura` |
-| V5 | Reorganizar a montagem do plano e apresentar a rotina em um resumo. | V1, V3 | Conferir rotina, escolha opcional do primeiro livro e previsão com e sem calibração. Verificar retomada e edição de planos existentes. | `feat(plano): apresenta a rotina e a previsão na confirmação` |
+| Etapa | Entrega na branch | Revisão inicial | Complementos |
+| --- | --- | --- | --- |
+| V1 | Conferência de edição, dados preenchidos e correção pelo menu do livro | `c455357` | `d3afb60` preserva créditos com e sem função identificada |
+| V2 | Imagem por edição ou ISBN, recortes independentes de capa e lombada | `e17e30d` | `4dbc3fa` preserva o recorte na rotação e `2aa6564` testa o catálogo com rede |
+| V3 | Exemplar em perspectiva, frente ampliada, estante e lista | `0e597a3` | `a45a01e` reduz memória, `01522a2` limpa os widgets em modo privado e `de6448e` sincroniza o redesenho das capas |
+| V4 | Story em dois modelos com abertura opcional desligada inicialmente | `310ceb5` | `28bea73` ajusta margens e `46e3fae` compara o PNG salvo com a composição esperada |
+| V5 | Rotina, histórico, primeiro livro opcional e previsão em faixa | `3038635` | `f1493b0` permite ir do resumo direto ao registro da primeira sessão |
 
-- [ ] Após V2, conferir a edição por ISBN, a capa importada pelo leitor e a migração sem perda de dados.
-- [ ] Após V3, revisar a estante com capas e lombadas reais em Android e conferir toque, contraste e desempenho.
-- [ ] Após V4 e V5, verificar a jornada do primeiro plano ao Story no dispositivo. Rodar `testDebugUnitTest`, `lintDebug` e `assembleDebug`. Entregar APK e publicar os commits.
+- [x] Conferir ISBNs distintos da mesma obra, fotos locais, ausência de imagem e migrações do banco e do backup.
+- [x] Testar filtros, vistas, troca de orientação, acessibilidade por lista, widgets e jornada do plano ao Story em Robolectric.
+- [x] Compilar o app e os testes instrumentados, executar os testes locais e o lint e conferir o certificado e o alinhamento do APK.
+- [ ] Conferir a atualização em Android com acervo existente, as duas edições físicas de uma obra, câmera e recorte.
+- [ ] Medir fluidez no aparelho, revisar com TalkBack, redimensionar widgets em um launcher e conferir as duas composições no Instagram sem publicar. Seguir o [roteiro de validação](../docs/android.md#validação-no-aparelho).
 
 ## Critérios por fase
 

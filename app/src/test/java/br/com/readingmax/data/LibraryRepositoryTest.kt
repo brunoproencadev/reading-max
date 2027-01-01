@@ -31,12 +31,169 @@ class LibraryRepositoryTest {
 
     @Before fun open() {
         database = Room.databaseBuilder(context, ReadingDatabase::class.java, file).build()
-        repository = LibraryRepository(database)
+        repository = LibraryRepository(database, PhotoFiles(context))
     }
 
     @After fun close() {
         database.close()
         context.deleteDatabase(file)
+    }
+
+    @Test fun explicitPlanPriorityCanResumeAndRereadButRejectsStaleSelection() = runBlocking {
+        repository.saveBook(book, reading)
+        val preferred = Plan(preferredBook = book.id)
+        assertTrue(runCatching { repository.setPlan(preferred) }.isFailure)
+        repository.setPlan(preferred, reading)
+        val started = repository.snapshot().next!!
+        assertEquals(ReadingStatus.READING, started.reading.status)
+        assertEquals(reading.id, started.reading.id)
+        repository.saveSession(session, finish = true)
+        repository.rate(reading.id, 4, "Anotação anterior")
+        val completed = repository.snapshot()
+        val previous = completed.volumes.single().reading
+        val plan = preferred.copy(id = newId())
+        assertTrue(runCatching { repository.setPlan(plan, reading) }.isFailure)
+        assertEquals(completed, repository.snapshot())
+        repository.setPlan(plan, previous)
+        val again = repository.snapshot()
+        assertEquals(previous, again.byReading[reading.id])
+        assertEquals(2, again.readings.size)
+        assertEquals(0, again.next!!.position)
+        assertEquals(plan, again.plan)
+    }
+
+    private fun legacyDatabase(version: Int, fill: (android.database.sqlite.SQLiteDatabase) -> Unit) {
+        database.close()
+        val schema = org.json.JSONObject(java.io.File(
+            "schemas/br.com.readingmax.data.ReadingDatabase/$version.json").readText()).getJSONObject("database")
+        context.openOrCreateDatabase(file, android.content.Context.MODE_PRIVATE, null).use { db ->
+            val tables = schema.getJSONArray("entities")
+            for (index in 0 until tables.length()) {
+                val table = tables.getJSONObject(index)
+                fun create(item: org.json.JSONObject) {
+                    db.execSQL(item.getString("createSql").replace("\${TABLE_NAME}", table.getString("tableName")))
+                }
+                create(table)
+                table.optJSONArray("indices")?.let { indices ->
+                    for (i in 0 until indices.length()) create(indices.getJSONObject(i))
+                }
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            fill(db)
+            db.version = version
+        }
+        open()
+    }
+
+    @Test fun migrateV5KeepsBothPhotoIdsAndCreditsOnTheSameEdition() = runBlocking {
+        val front = newId()
+        val spine = newId()
+        legacyDatabase(5) { db ->
+            db.execSQL("""INSERT INTO books VALUES (?, 'O vale', 'Ana', 'PRINT', 200, '', '', NULL,
+                '', '', 1, '', 'Open Library', 123, 'Lia', 'Paula', ?, ?)""", arrayOf(book.id, front, spine))
+            db.execSQL("INSERT INTO readings VALUES (?, ?, 'READING', 0, 45, NULL, NULL, '')",
+                arrayOf(reading.id, book.id))
+        }
+        val edition = repository.snapshot().next!!.book
+        assertEquals(book.id, edition.id)
+        assertEquals(front, edition.frontPhoto)
+        assertEquals(spine, edition.spinePhoto)
+        assertEquals("Lia", edition.translator)
+        assertEquals("Paula", edition.illustrator)
+        assertNull(edition.otherCredits)
+    }
+
+    @Test fun oldLibraryKeepsProgressAndLegacyArtworkNeedsConfirmation() = runBlocking {
+        val legacy = "https://covers.openlibrary.org/b/id/123-M.jpg?default=false"
+        legacyDatabase(3) { sqlite ->
+            sqlite.execSQL("INSERT INTO books VALUES (?, 'Água viva', '', 'PRINT', 200, '', '', NULL, '', '', 1, ?, 'Open Library', 123)",
+                arrayOf(book.id, legacy))
+            sqlite.execSQL("INSERT INTO readings VALUES (?, ?, 'READING', 0, 45, NULL, NULL, '')",
+                arrayOf(reading.id, book.id))
+            sqlite.execSQL("INSERT INTO sessions VALUES (?, ?, 1, 55, 0, 12, 1200, 'teste', 0)",
+                arrayOf(session.id, reading.id))
+        }
+        val state = repository.snapshot()
+        assertEquals(12, state.next!!.position)
+        assertEquals("teste", state.sessions.single().note)
+        assertEquals(book.id, state.books.single().id)
+        assertEquals(legacy, state.books.single().coverUrl)
+        assertNull(state.books.single().otherCredits)
+        assertTrue(state.books.single().hasUnconfirmedCover)
+        assertTrue(state.books.single().coverCandidates().isEmpty())
+        val archive = state.backup().copy(plans = listOf(Plan()))
+        val old = org.json.JSONObject(archive.encode().decodeToString())
+        old.getJSONArray("books").getJSONObject(0).apply {
+            remove("translator")
+            remove("illustrator")
+            remove("otherCredits")
+        }
+        assertEquals(archive, Backup.read(old.toString().byteInputStream(), LocalDate.now()))
+        repository.resolveLegacyCover(state.books.single(), true)
+        assertEquals("https://covers.openlibrary.org/b/id/123-L.jpg?default=false",
+            repository.snapshot().books.single().coverCandidates().first().url)
+    }
+
+    @Test fun editionCreditsSurviveReopenAndBackupWithoutPromotingContributors() = runBlocking {
+        val edition = book.copy(author = "Ana", translator = "Lia", illustrator = "Paula", otherCredits = "Rui, Clara")
+        repository.setPlan(Plan())
+        repository.saveBook(edition, reading)
+        database.close()
+        open()
+        val state = repository.snapshot()
+        assertEquals(edition, state.books.single())
+        val archive = state.backup()
+        assertEquals(edition, Backup.read(archive.encode().inputStream(), LocalDate.now()).books.single())
+        assertTrue(runCatching { edition.copy(otherCredits = "X".repeat(501)).validate() }.isFailure)
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun localArtworkIsPrivateAndSurvivesReopenAndBackupMerge() = runBlocking {
+        val files = PhotoFiles(context)
+        val front = android.graphics.Bitmap.createBitmap(384, 620, android.graphics.Bitmap.Config.ARGB_8888)
+        front.eraseColor(android.graphics.Color.RED)
+        val spine = android.graphics.Bitmap.createBitmap(77, 620, android.graphics.Bitmap.Config.ARGB_8888)
+        spine.eraseColor(android.graphics.Color.BLUE)
+        repository.setPlan(Plan())
+        repository.saveBook(book, reading, BookPhoto(Face.FRONT, front))
+        repository.saveSession(session, finish = true)
+        repository.rate(reading.id, 5, "Gostei")
+        val withFront = repository.snapshot().books.single()
+        repository.setPhoto(withFront, Face.SPINE, spine)
+        assertTrue(runCatching { repository.setPhoto(withFront, Face.FRONT, null) }.isFailure)
+        database.close()
+        open()
+        val state = repository.snapshot()
+        val current = state.books.single()
+        val coverFile = files.file(current.frontPhoto!!)
+        val spineFile = files.file(current.spinePhoto!!)
+        assertTrue(coverFile.isFile && spineFile.isFile)
+        val art = context.loadArtwork(current, 720, offline = true)
+        assertEquals(CoverOrigin.PHOTO, art.origin)
+        assertEquals(384, art.front!!.width)
+        assertEquals(77, art.spine!!.width)
+        assertTrue(android.graphics.Color.red(art.front.getPixel(32, 32)) > 240)
+        assertTrue(android.graphics.Color.blue(art.spine.getPixel(32, 32)) > 240)
+        val bytes = state.backup().encode()
+        assertFalse(bytes.decodeToString().contains(current.frontPhoto))
+        assertFalse(bytes.decodeToString().contains("spinePhoto"))
+        repository.restore(Backup.read(bytes.inputStream(), LocalDate.now()), emptyShelf = false)
+        assertEquals(state, repository.snapshot())
+        repository.setPhoto(current, Face.FRONT, null)
+        assertNull(repository.snapshot().books.single().frontPhoto)
+        assertFalse(coverFile.exists())
+        val updated = repository.snapshot().volumes.single()
+        assertTrue(spineFile.exists())
+        assertEquals(5, updated.reading.rating)
+        assertEquals(listOf(session), updated.sessions)
+        repository.saveBook(updated.book.copy(isbn = "9788525406798"), updated.reading)
+        assertNull(repository.snapshot().books.single().spinePhoto)
+        assertFalse(spineFile.exists())
+        repository.setPhoto(repository.snapshot().books.single(), Face.FRONT, front)
+        val last = files.file(repository.snapshot().books.single().frontPhoto!!)
+        repository.removeBook(book.id)
+        assertFalse(last.exists())
     }
 
     @Test fun recoversPlanAndPausedTimerAfterReopeningDatabase() = runBlocking {
@@ -126,22 +283,7 @@ class LibraryRepositoryTest {
     }
 
     @Test fun migrateV1KeepsSessionAndAcceptsReviewCards() = runBlocking {
-        val schema = org.json.JSONObject(java.io.File(
-            "schemas/br.com.readingmax.data.ReadingDatabase/1.json").readText()).getJSONObject("database")
-        context.openOrCreateDatabase(file, android.content.Context.MODE_PRIVATE, null).use { db ->
-            val tables = schema.getJSONArray("entities")
-            for (index in 0 until tables.length()) {
-                val table = tables.getJSONObject(index)
-                fun create(item: org.json.JSONObject) {
-                    db.execSQL(item.getString("createSql").replace("\${TABLE_NAME}", table.getString("tableName")))
-                }
-                create(table)
-                table.optJSONArray("indices")?.let { indices ->
-                    for (i in 0 until indices.length()) create(indices.getJSONObject(i))
-                }
-            }
-            val setup = schema.getJSONArray("setupQueries")
-            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+        legacyDatabase(1) { db ->
             db.execSQL("INSERT INTO books VALUES (?, 'Um livro', '', 'PRINT', 100, '', '', NULL, '', '', 1, '', '', 0)",
                 arrayOf(book.id))
             db.execSQL("INSERT INTO readings VALUES (?, ?, 'READING', 0, 0, NULL, NULL, '')",
@@ -149,7 +291,6 @@ class LibraryRepositoryTest {
             db.execSQL("INSERT INTO sessions VALUES (?, ?, ?, 0, 0, 10, 600, 'Ideia', 0)",
                 arrayOf<Any>(session.id, reading.id, day))
             db.execSQL("INSERT INTO preferences VALUES (1, 'DARK', 1, 1, 0, 0)")
-            db.version = 1
         }
         val current = repository.snapshot()
         assertEquals(Preferences(appearance = Appearance.DARK, showNotes = false), current.preferences)
@@ -194,6 +335,21 @@ class LibraryRepositoryTest {
         val after = repository.snapshot()
         assertEquals(listOf(books[2].id, books[0].id), after.shelf.positions)
         after.backup().validate(LocalDate.now())
+    }
+
+    @Test fun restoreDuringOnboardingKeepsTheAddedBookAndImportsTheMissingPlan() = runBlocking {
+        repository.saveBook(book, reading)
+        val imported = Book(title = "Outro exemplar")
+        val saved = Plan(previousBooks = 4)
+        val archive = Backup(1, listOf(saved), Preferences(appearance = Appearance.DARK),
+            listOf(imported), listOf(Reading(bookId = imported.id, status = ReadingStatus.READING)),
+            emptyList(), emptyList(), emptyList())
+        repository.restore(archive, emptyShelf = false)
+        val library = repository.snapshot()
+        assertEquals(saved, library.plan)
+        assertEquals(Appearance.DARK, library.preferences.appearance)
+        assertEquals(setOf(imported.id, book.id), library.byBook.keys)
+        assertEquals(reading, library.byReading[reading.id])
     }
 
     @Test fun backupRoundTripIsIdempotentAndRejectsCorruptionOrPartialConflicts() = runBlocking {

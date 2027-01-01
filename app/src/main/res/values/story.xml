@@ -1,12 +1,14 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="story">Criar Story</string>
     <string name="story_heading">Uma leitura para guardar</string>
+    <string name="story_opening">Frase de abertura</string>
+    <string name="story_no_cover">Este livro ainda não tem capa confirmada. Você pode compartilhar o Story com o título e a nota.</string>
     <string name="story_night">Noturno</string>
     <string name="story_paper">Editorial</string>
     <string name="story_preview">Prévia da imagem para Stories</string>
     <string name="story_options">O que mostrar</string>
     <string name="story_cover">Capa do livro</string>
-    <string name="story_title">Título e autor abaixo da capa</string>
+    <string name="story_title">Título e autor</string>
     <string name="story_rating">Minha nota</string>
     <string name="story_name">Meu nome</string>
     <string name="story_date">Data de conclusão</string>
@@ -18,7 +20,9 @@
     <string name="story_error">Não consegui criar ou salvar a imagem. Tente de novo.</string>
     <string name="story_share_error">Não encontrei um aplicativo para compartilhar. Salve a imagem no aparelho.</string>
     <string name="story_empty">Escolha a capa ou o título para identificar a leitura.</string>
-    <string name="story_size">1080 × 1920 px · PNG</string>
+    <string name="story_expand">Ampliar prévia</string>
+    <string name="story_close">Fechar prévia</string>
+    <string name="story_size">Ampliar · 1080 × 1920 px · PNG</string>
     <string name="story_resave">Salve a avaliação para criar um Story com a nova nota.</string>
     <string name="story_export">Escolher aplicativo</string>
 </resources>

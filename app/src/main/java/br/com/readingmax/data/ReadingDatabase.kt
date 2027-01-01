@@ -62,8 +62,10 @@ class PlanConverters {
 @Database(
     entities = [BookRow::class, ReadingRow::class, SessionRow::class, TimerRow::class,
         PlanRow::class, PreferenceRow::class, EntryRow::class, AttemptRow::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 6,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6)],
     exportSchema = true,
 )
 @TypeConverters(PlanConverters::class)
@@ -81,6 +83,9 @@ interface LibraryDao {
 
     @Query("SELECT * FROM books ORDER BY addedAt DESC, rowid DESC")
     suspend fun books(): List<BookRow>
+
+    @Query("SELECT * FROM books WHERE id = :id")
+    suspend fun book(id: String): BookRow?
 
     @Query("SELECT * FROM readings ORDER BY rowid DESC")
     suspend fun readings(): List<ReadingRow>

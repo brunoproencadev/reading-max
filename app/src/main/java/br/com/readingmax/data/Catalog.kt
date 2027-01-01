@@ -2,6 +2,8 @@ package br.com.readingmax.data
 
 import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.normalizeIsbn
+import br.com.readingmax.domain.searchKey
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +18,8 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class CatalogHit(val book: Book, val work: String? = null)
+@Serializable
+data class CatalogHit(val book: Book, val work: String? = null, val edition: String? = null)
 
 private fun JSONArray?.objects(): List<JSONObject> =
     (0 until (this?.length() ?: 0)).mapNotNull { this?.optJSONObject(it) }
@@ -29,8 +32,32 @@ private fun JSONObject.values(key: String) = optJSONArray(key).strings()
 private fun yearOf(raw: String) = Regex("\\b[12][0-9]{3}\\b").find(raw)?.value?.toIntOrNull()
 private fun Int.extent() = takeIf { it in 1..1_000_000 }
 private val workId = Regex("/works/OL[0-9]+W")
+private val editionId = Regex("/books/OL[0-9]+M")
 private fun cover(id: Int): String =
-    if (id > 0) "https://covers.openlibrary.org/b/id/$id-M.jpg?default=false" else ""
+    if (id > 0) "https://covers.openlibrary.org/b/id/$id-L.jpg?default=false" else ""
+
+private fun List<String>.creditLine() =
+    filter(String::isNotBlank).distinct().joinToString(", ").take(500).ifEmpty { null }
+
+// Only explicit roles can reclassify a name from the work's author list.
+private fun Book.withCredits(record: JSONObject?, authors: List<String>): Book {
+    val credits = record?.optJSONArray("contributors").objects()
+    if (credits.isEmpty()) return this
+    fun names(vararg roles: String) = credits.filter { it.text("role").searchKey() in roles }
+        .map { it.text("name") }.filter { it.isNotBlank() }.distinct()
+    val translators = names("translator", "tradutor", "tradutora", "traducao")
+    val illustrators = names("illustrator", "ilustrador", "ilustradora", "ilustracao")
+    val explicitAuthors = names("author", "autor", "autora")
+    val secondary = (translators + illustrators).toSet() - explicitAuthors.toSet()
+    val primary = (authors + explicitAuthors).filterNot { it in secondary }
+    val known = primary.toSet() + secondary
+    return copy(
+        author = primary.creditLine().orEmpty(),
+        translator = translators.creditLine(),
+        illustrator = illustrators.creditLine(),
+        otherCredits = credits.map { it.text("name") }.filterNot { it in known }.creditLine(),
+    )
+}
 
 internal fun searchHits(json: JSONObject, requestedIsbn: String?): List<CatalogHit> =
     json.optJSONArray("docs").objects().mapNotNull { work ->
@@ -48,10 +75,11 @@ internal fun searchHits(json: JSONObject, requestedIsbn: String?): List<CatalogH
             year = yearOf(edition?.values("publish_date")?.firstOrNull().orEmpty()),
             language = edition?.values("language")?.firstOrNull().orEmpty().take(50),
             length = edition?.optInt("number_of_pages")?.extent(),
-            coverUrl = cover((edition ?: work).optInt("cover_i")),
+            coverUrl = cover(edition?.optInt("cover_i") ?: 0),
             source = "Open Library",
         )
-        CatalogHit(info, work.text("key").takeIf(workId::matches))
+        CatalogHit(info.withCredits(edition, work.values("author_name")), work.text("key").takeIf(workId::matches),
+            edition?.text("key")?.takeIf(editionId::matches))
     }
 
 internal fun editions(json: JSONObject, author: String): List<CatalogHit> =
@@ -64,9 +92,11 @@ internal fun editions(json: JSONObject, author: String): List<CatalogHit> =
             title = title, author = author, isbn = isbn.orEmpty(), language = language.orEmpty(),
             publisher = item.values("publishers").firstOrNull().orEmpty().take(500),
             year = yearOf(item.text("publish_date")), length = item.optInt("number_of_pages").extent(),
-            coverUrl = cover(item.optJSONArray("covers")?.optInt(0) ?: 0),
+            coverUrl = item.optJSONArray("covers")?.let { ids ->
+                (0 until ids.length()).firstNotNullOfOrNull { i -> cover(ids.optInt(i)).ifBlank { null } }
+            }.orEmpty(),
             source = "Open Library",
-        ))
+        ).withCredits(item, author.split(", ")))
     }.sortedByDescending { it.book.language == "por" }
 
 internal fun brazilianHit(json: JSONObject, isbn: String): CatalogHit? {
@@ -76,12 +106,13 @@ internal fun brazilianHit(json: JSONObject, isbn: String): CatalogHit? {
         isbn = isbn, publisher = json.text("publisher"), length = json.optInt("page_count").extent(),
         year = json.optInt("year").takeIf { it in 1..9999 },
         source = "BrasilAPI",
-    ))
+    ).withPublisherCredits())
 }
 
-class Catalog {
-    private val http = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(false).followRedirects(false).build()
+class Catalog(
+    private val http: OkHttpClient = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false).followRedirects(false).build(),
+) {
     private val lock = Mutex()
     private var lastCall = 0L
     private val recent = LinkedHashMap<String, Pair<Long, List<CatalogHit>>>()
@@ -90,6 +121,8 @@ class Catalog {
         val query = text.trim()
         require(query.length in 1..200)
         val isbn = normalizeIsbn(query)
+        val verified = publisherMatches(query)
+        if (isbn != null && verified.isNotEmpty()) return verified
         val url = "https://openlibrary.org/search.json".toHttpUrl().newBuilder()
             .addQueryParameter("q", if (isbn == null) query else "isbn:$isbn")
             .addQueryParameter("lang", "pt").addQueryParameter("limit", "12")
@@ -100,12 +133,42 @@ class Catalog {
             val hits = try {
                 searchHits(fetch(url), isbn)
             } catch (e: IOException) {
-                if (isbn == null) throw e
+                if (isbn == null && verified.isEmpty()) throw e
                 emptyList()
             }
-            if (isbn == null || hits.isNotEmpty()) hits
+            if (isbn == null || hits.isNotEmpty()) verified + hits.filterNot { item -> verified.any { it.book.isbn == item.book.isbn } }
             else listOfNotNull(brazilianHit(fetch("https://brasilapi.com.br/api/isbn/v1/$isbn".toHttpUrl()), isbn))
         }
+    }
+
+    // Search often omits page counts and credits. Only request the selected record.
+    suspend fun complete(hit: CatalogHit): Book {
+        val id = hit.edition?.takeIf(editionId::matches) ?: return hit.book
+        val url = "https://openlibrary.org$id.json".toHttpUrl()
+        val original = hit.book
+        val details = cached(url.toString() + "|" + original.author) {
+            val record = fetch(url)
+            if (record.text("key") != id) emptyList()
+            else editions(JSONObject().put("entries", JSONArray().put(record)), original.author)
+        }.firstOrNull()?.book ?: return original
+        if (original.isbn.isNotBlank() && details.isbn.isNotBlank() && original.isbn != details.isbn) return original
+        // Display names may be in "surname, given name" order. Merge complete lines.
+        val translator = listOfNotNull(original.translator, details.translator).creditLine()
+        val illustrator = listOfNotNull(original.illustrator, details.illustrator).creditLine()
+        val classified = listOfNotNull(details.author, translator, illustrator)
+        return original.copy(
+            length = original.length ?: details.length,
+            isbn = original.isbn.ifBlank { details.isbn },
+            coverUrl = original.coverUrl.ifBlank { details.coverUrl },
+            publisher = original.publisher.ifBlank { details.publisher },
+            year = original.year ?: details.year,
+            language = original.language.ifBlank { details.language },
+            author = details.author,
+            translator = translator,
+            illustrator = illustrator,
+            otherCredits = listOfNotNull(original.otherCredits, details.otherCredits)
+                .filterNot { it in classified }.creditLine(),
+        )
     }
 
     suspend fun otherEditions(hit: CatalogHit): List<CatalogHit> {
@@ -131,7 +194,7 @@ class Catalog {
         if (lastCall != 0L && elapsed < 1050) delay(1050 - elapsed)
         lastCall = System.nanoTime()
         val request = Request.Builder().url(url).header("Accept", "application/json")
-            .header("User-Agent", "ReadingMax/0.1 (https://github.com/brunoproencadev/reading-max)").build()
+            .header("User-Agent", "ReadingMax/0.2 (https://github.com/brunoproencadev/reading-max)").build()
         http.newCall(request).execute().use { response ->
             if (response.code == 404) return JSONObject()
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")

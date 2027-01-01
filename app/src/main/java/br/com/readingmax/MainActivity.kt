@@ -83,9 +83,8 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
                             when {
                                 current == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                                current.plan == null -> PlanEditor(null, time.toLocalDate(), ::finish,
-                                    restore = { BackupControls(current, model) }) {
-                                    model.save { setPlan(it) }
+                                current.plan == null -> PlanEditor(current, model, time.toLocalDate(), ::finish) {
+                                    BackupControls(current, model)
                                 }
                                 else -> ReaderNavigation(current, model, time, widgetTarget) { widgetTarget = null }
                             }

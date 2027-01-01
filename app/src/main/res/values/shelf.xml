@@ -24,7 +24,15 @@
     <string name="format_lock">O formato fica fixo para preservar as unidades do histórico.</string>
     <string name="maybe_duplicate">Há outro livro com esse título na estante. Confira a edição antes de salvar.</string>
     <string name="delete_book">O livro, as leituras, as anotações e as avaliações serão excluídos deste dispositivo.</string>
-    <string name="book_edit">Editar livro</string>
+    <string name="book_edit">Corrigir dados da edição</string>
+    <string name="book_options">Opções do livro</string>
+    <string name="book_delete">Excluir livro</string>
+    <string name="book_translator">Tradução</string>
+    <string name="book_illustrator">Ilustração</string>
+    <string name="book_other_credits">Outros créditos</string>
+    <string name="edition_change">Alterar a edição?</string>
+    <string name="edition_change_details">Confira o formato, a extensão e sua posição antes de continuar. As sessões, anotações e avaliações serão mantidas. A capa e a lombada anteriores serão desvinculadas.</string>
+    <string name="edition_confirm_change">Confirmar alteração</string>
     <string name="new_reading">Ler de novo</string>
     <string name="start_over">Iniciar uma releitura?</string>
     <string name="start_over_help">Você começa do zero. O histórico e a avaliação da leitura anterior continuam salvos.</string>
@@ -34,6 +42,9 @@
     <string name="empty_library">Sua estante começa com o primeiro livro.</string>
     <string name="empty_hint">Cadastre uma leitura atual ou guarde um título para ler depois.</string>
     <string name="covers">Capas</string>
+    <string name="mixed">Mista</string>
+    <string name="view_front">Ver capa de frente</string>
+    <string name="view_3d">Ver em 3D</string>
     <string name="spines">Lombadas</string>
     <string name="as_list">Lista</string>
     <string name="sort_by">Ordenar por</string>

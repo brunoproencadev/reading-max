@@ -25,7 +25,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import br.com.readingmax.LibraryViewModel
+import br.com.readingmax.data.BookPhoto
+import br.com.readingmax.data.withPublisherCredits
 import java.time.LocalDateTime
+import kotlinx.serialization.json.Json
 
 private enum class Tab(val route: String, val icon: Int, val label: Int) {
     TODAY("today", R.drawable.ic_today, R.string.today),
@@ -46,9 +49,14 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
     fun open(path: String) = nav.navigate(path) { launchSingleTop = true }
     fun catalog(title: String) = open("catalog?query=" + Uri.encode(title))
     val add: () -> Unit = { catalog("") }
-    fun choose(book: Book?) {
-        model.draft = book?.copy(id = newId(), addedAt = System.currentTimeMillis())
-        open("add")
+    fun choose(book: Book) {
+        open("suggestion?book=" + Uri.encode(Json.encodeToString(book.copy(id = newId(), addedAt = System.currentTimeMillis()))))
+    }
+    fun addBook(book: Book, reading: Reading, photo: BookPhoto? = null) {
+        val destination = nav.currentDestination?.route ?: return
+        model.save(after = {
+            nav.navigate("book/${book.id}") { popUpTo(destination) { inclusive = true } }
+        }) { saveBook(book, reading, photo) }
     }
     val detail: (String) -> Unit = { open("book/$it") }
     LaunchedEffect(widgetTarget) {
@@ -62,6 +70,15 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
         }
     }
     val manual: (String) -> Unit = { open("log/$it") }
+    val confirmation = model.confirmedPlan
+    LaunchedEffect(confirmation, plan.id) {
+        if (confirmation == null || confirmation.planId != plan.id) return@LaunchedEffect
+        if (nav.currentDestination?.route == "editPlan") back()
+        if (confirmation.logBookId != null && library.timer == null) {
+            library.current.firstOrNull { it.book.id == confirmation.logBookId }?.let { manual(it.reading.id) }
+        }
+        model.planHandled()
+    }
     val editSession: (String) -> Unit = { open("session/$it") }
     fun timer(readingId: String) {
         if (library.timer != null) open("timer")
@@ -80,12 +97,12 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 TodayScreen(library, time, { open("plan") }, add, detail, ::timer, manual) { open("review/all") }
             }
             composable("plan") {
-                PlanScreen(library, today, back, edit = { open("editPlan") }) { updated ->
+                PlanScreen(library, today, back, { open("editPlan") }, add, detail, manual) { updated ->
                     model.save { setPlan(updated) }
                 }
             }
             composable("editPlan") {
-                PlanEditor(plan, today, back) { updated -> model.save(back) { setPlan(updated) } }
+                PlanEditor(library, model, today, back)
             }
             composable("shelf") {
                 ShelfScreen(library, add, detail) { change ->
@@ -98,7 +115,7 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 ExploreScreen(library, ::catalog, detail, ::choose)
             }
             composable("catalog?query={query}") { route ->
-                CatalogScreen(library, model.catalog, route.arguments?.getString("query").orEmpty(), back, detail, ::choose)
+                CatalogScreen(library, model.catalog, route.arguments?.getString("query").orEmpty(), back, detail, save = ::addBook)
             }
             composable("profile") {
                 ProfileScreen(library, today, { open("plan") }, { open("editPlan") }, { open("settings") }, editSession)
@@ -109,29 +126,35 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                     model.save(exclusive = false) { updatePreferences(change) }
                 }
             }
-            composable("add") {
-                BookEditor(library, null, back, draft = model.draft) { book, reading ->
-                    model.save(after = {
-                        val fromCatalog = nav.previousBackStackEntry?.destination?.route == "catalog?query={query}"
-                        nav.navigate("book/${book.id}") {
-                            popUpTo(if (fromCatalog) "catalog?query={query}" else "add") { inclusive = true }
-                        }
-                    }) { saveBook(book, reading) }
-                }
+            composable("suggestion?book={book}") { route ->
+                val book = remember(route) { Json.decodeFromString<Book>(requireNotNull(route.arguments?.getString("book"))) }
+                EditionConfirmation(library, book, back, { catalog(book.title) }) { item, reading -> addBook(item, reading) }
             }
             composable("book/{id}") { route ->
                 val volume = library.volumes.find { it.book.id == route.arguments?.getString("id") }
                 if (volume != null) {
                     BookDetail(library, volume, model, back, edit = { open("editBook/${volume.book.id}") },
+                        artwork = { open("artwork/${volume.book.id}") },
                         timer = { timer(volume.reading.id) }, manual = { manual(volume.reading.id) },
                         editSession = editSession, story = { open("story/$it") },
                         notebook = { open("notebook/${volume.book.id}") })
                 } else MissingItem(back)
             }
+            composable("artwork/{id}") { route ->
+                val book = library.byBook[route.arguments?.getString("id")]
+                if (book != null) {
+                    ArtworkScreen(book, back,
+                        resolve = { accept -> model.save { resolveLegacyCover(book, accept) } },
+                        change = { face, image, done -> model.save(done) { setPhoto(book, face, image) } },
+                    )
+                } else MissingItem(back)
+            }
             composable("story/{id}") { route ->
                 val reading = library.byReading[route.arguments?.getString("id")]
                 if (reading != null && reading.status == ReadingStatus.FINISHED) {
-                    StoryScreen(library.byBook.getValue(reading.bookId), reading, plan.name, back)
+                    StoryScreen(library.byBook.getValue(reading.bookId).withPublisherCredits(), reading, plan.name, back) {
+                        open("artwork/${reading.bookId}")
+                    }
                 } else MissingItem(back)
             }
             composable("notebook/{id}") { route ->
