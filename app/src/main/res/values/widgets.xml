@@ -8,6 +8,11 @@
     <string name="widget_no_book">Escolha um livro</string>
     <string name="widget_progress">%1$d de %2$d min</string>
     <string name="widget_hidden">Conteúdo privado</string>
+    <string name="widget_change_privacy">Abrir preferências</string>
+    <string name="widget_add_first">Adicionar primeiro livro</string>
+    <string name="widget_open_catalog">Buscar por título ou ISBN</string>
+    <string name="widget_pick_current">Abrir minha estante</string>
+    <string name="widget_privacy_help">Os widgets Leitura atual e Minha estante mostram um cadeado. Toque nele para voltar aqui. A meta de minutos continua visível.</string>
     <string name="widget_private">Ocultar títulos e capas nos widgets</string>
     <string name="widget_help">Para adicionar um widget, mantenha o dedo sobre uma área livre da tela inicial do Android e procure Reading Max em Widgets.</string>
     <string name="widget_section">Widgets</string>
@@ -15,22 +20,13 @@
     <string name="widget_read_value">%1$d min de leitura</string>
     <string name="widget_goal_done">Meta atingida</string>
     <string name="widget_start_plan">Montar meu plano</string>
-    <string name="widget_books_count">Livros na estante · %1$d</string>
     <style name="ShelfWidgetBook">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_height">match_parent</item>
         <item name="android:layout_columnWeight">1</item>
-        <item name="android:layout_rowWeight">1</item>
         <item name="android:layout_gravity">fill</item>
-        <item name="android:paddingHorizontal">5dp</item>
+        <item name="android:paddingHorizontal">4dp</item>
         <item name="android:paddingTop">6dp</item>
-        <item name="android:scaleType">fitEnd</item>
-    </style>
-    <style name="ShelfWidgetPlank">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">5dp</item>
-        <item name="android:layout_columnSpan">3</item>
-        <item name="android:layout_gravity">fill_horizontal</item>
-        <item name="android:background">#BD875C</item>
+        <item name="android:scaleType">fitCenter</item>
     </style>
 </resources>

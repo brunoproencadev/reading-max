@@ -137,6 +137,29 @@ class ReadingMaxTest {
         assertEquals(count, runBlocking { repository.snapshot().books.size })
     }
 
+    @Test
+    @Config(sdk = [35], qualifiers = "pt-rBR-w360dp-h740dp-xhdpi")
+    fun widgetPrivacyOpensSettingsWithoutRevealingABookOrChangingThePreference() {
+        seedBooks()
+        RuntimeEnvironment.setFontScale(1.6f)
+        compose.activityRule.scenario.recreate()
+        await("Leitura de hoje")
+        val model = androidx.lifecycle.ViewModelProvider(compose.activity)[LibraryViewModel::class.java]
+        compose.runOnIdle { model.setWidgetPrivacy(true) }
+        val id = runBlocking { repository.snapshot().books.first().id }
+        compose.runOnIdle {
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .callActivityOnNewIntent(compose.activity, Intent().putExtra(br.com.readingmax.widget.WIDGET_TARGET, id))
+        }
+        await("Ocultar títulos e capas nos widgets")
+        compose.onNodeWithText("Ocultar títulos e capas nos widgets").assertIsDisplayed().assertIsOn()
+        compose.onNodeWithText("Seu progresso").assertDoesNotExist()
+        click("Ocultar títulos e capas nos widgets")
+        compose.activityRule.scenario.recreate()
+        await("Ocultar títulos e capas nos widgets")
+        compose.onNodeWithText("Ocultar títulos e capas nos widgets").assertIsOff()
+    }
+
     private fun enter(label: String, value: String) {
         compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextReplacement(value)
     }
@@ -764,6 +787,10 @@ class ReadingMaxTest {
         }
         tab("Estante")
         await("132 na estante")
+        // The count is available before the JPEG header pass finishes.
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription("Volume 132,", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         val list = compose.onNode(hasScrollToIndexAction())
         list.performScrollToNode(hasContentDescription("Volume 1,", substring = true))
         compose.onNodeWithContentDescription("Volume 1,", substring = true).assertExists()

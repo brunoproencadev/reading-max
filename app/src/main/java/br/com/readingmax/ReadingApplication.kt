@@ -13,6 +13,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 
 class ReadingApplication : Application(), ImageLoaderFactory {
+    internal val widgets by lazy { br.com.readingmax.widget.WidgetUpdates(this) }
     override fun newImageLoader() = ImageLoader.Builder(this).okHttpClient { artworkClient() }.build()
     internal val database by lazy { Room.databaseBuilder(this, ReadingDatabase::class.java, "reading-max.db").build() }
     val repository by lazy { LibraryRepository(database, PhotoFiles(this)) }

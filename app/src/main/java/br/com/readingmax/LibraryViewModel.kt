@@ -17,8 +17,6 @@ import br.com.readingmax.domain.Book
 import br.com.readingmax.domain.Library
 import br.com.readingmax.domain.Plan
 import br.com.readingmax.domain.Reading
-import br.com.readingmax.widget.HIDE_BOOKS
-import br.com.readingmax.widget.updateWidgets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,25 +29,17 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
     private val state = MutableStateFlow<Library?>(null)
     val library = state.asStateFlow()
     private var observer: Job? = null
-    private val widgetSettings = app.getSharedPreferences("widgets", android.content.Context.MODE_PRIVATE)
-    var privateWidgets by mutableStateOf(widgetSettings.getBoolean(HIDE_BOOKS, false))
+    var privateWidgets by mutableStateOf(app.widgets.hidden)
         private set
-    private var refresh: Job? = null
-    internal val artwork = ArtworkQueue(app, viewModelScope) { state.value?.let(::refreshWidgets) }
+    internal val artwork = ArtworkQueue(app, viewModelScope) { state.value?.let { app.widgets.refresh(it) } }
 
     internal fun selectArtwork(book: Book, row: EditionArtworkRow, image: EditionImage, crop: FaceCrop?, done: () -> Unit) {
         save(done) { app.editionResolver().choose(book, row, image, crop) }
     }
 
     fun setWidgetPrivacy(hidden: Boolean) {
+        app.widgets.refresh(state.value, privacy = hidden)
         privateWidgets = hidden
-        widgetSettings.edit().putBoolean(HIDE_BOOKS, hidden).apply()
-        state.value?.let(::refreshWidgets)
-    }
-
-    private fun refreshWidgets(data: Library) {
-        refresh?.cancel()
-        refresh = viewModelScope.launch { updateWidgets(app, data) }
     }
 
     var error by mutableStateOf<Int?>(null)
@@ -76,7 +66,7 @@ class LibraryViewModel(private val app: ReadingApplication) : ViewModel() {
                 .collect {
                     state.value = it
                     artwork.update(it.books)
-                    refreshWidgets(it)
+                    app.widgets.refresh(it)
                 }
         }
     }

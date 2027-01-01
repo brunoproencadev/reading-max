@@ -1,25 +1,35 @@
-<GridLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_paper" android:padding="14dp"
-    android:columnCount="3" android:rowCount="5">
-    <TextView android:id="@+id/widget_label"
-        android:layout_width="0dp" android:layout_height="wrap_content"
-        android:layout_columnSpan="3" android:layout_gravity="fill_horizontal"
-        android:text="@string/app_name" android:fontFamily="serif" android:textStyle="bold" android:textSize="16sp"
-        android:textColor="#FFF4DD" android:maxLines="1" android:ellipsize="end" />
-    <ImageView android:id="@+id/cover_1" style="@style/ShelfWidgetBook"
-        android:contentDescription="@string/view_book" />
-    <ImageView android:id="@+id/cover_2" style="@style/ShelfWidgetBook"
-        android:contentDescription="@string/view_book" />
-    <ImageView android:id="@+id/cover_3" style="@style/ShelfWidgetBook"
-        android:contentDescription="@string/view_book" />
-    <TextView style="@style/ShelfWidgetPlank" />
-    <ImageView android:id="@+id/cover_4" style="@style/ShelfWidgetBook"
-        android:contentDescription="@string/view_book" />
-    <ImageView android:id="@+id/cover_5" style="@style/ShelfWidgetBook"
-        android:contentDescription="@string/view_book" />
-    <ImageView android:id="@+id/cover_6" style="@style/ShelfWidgetBook"
-        android:contentDescription="@string/view_book" />
-    <TextView style="@style/ShelfWidgetPlank" />
-</GridLayout>
+    android:orientation="vertical" android:gravity="center" android:padding="12dp"
+    android:background="@drawable/widget_paper">
+    <ImageView android:id="@+id/widget_symbol" android:layout_width="32dp" android:layout_height="32dp"
+        android:contentDescription="@null" android:src="@drawable/ic_shelf" />
+    <TextView android:id="@+id/widget_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:fontFamily="serif" android:textSize="16sp" android:textStyle="bold"
+        android:textColor="#FFF4DD" android:maxLines="2" android:ellipsize="end"
+        android:text="@string/widget_shelf" />
+    <TextView android:id="@+id/widget_hint" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:layout_marginTop="4dp" android:textColor="#F0C990"
+        android:textSize="14sp" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
+    <GridLayout android:id="@+id/shelf_first" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:columnCount="3" android:rowCount="1"
+        android:paddingBottom="4dp" android:background="@drawable/widget_plank" android:visibility="gone">
+        <ImageView android:id="@+id/cover_1" style="@style/ShelfWidgetBook"
+            android:contentDescription="@null" />
+        <ImageView android:id="@+id/cover_2" style="@style/ShelfWidgetBook"
+            android:contentDescription="@null" />
+        <ImageView android:id="@+id/cover_3" style="@style/ShelfWidgetBook"
+            android:contentDescription="@null" />
+    </GridLayout>
+    <GridLayout android:id="@+id/shelf_second" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:columnCount="3" android:rowCount="1"
+        android:paddingBottom="4dp" android:background="@drawable/widget_plank" android:visibility="gone">
+        <ImageView android:id="@+id/cover_4" style="@style/ShelfWidgetBook"
+            android:contentDescription="@null" />
+        <ImageView android:id="@+id/cover_5" style="@style/ShelfWidgetBook"
+            android:contentDescription="@null" />
+        <ImageView android:id="@+id/cover_6" style="@style/ShelfWidgetBook"
+            android:contentDescription="@null" />
+    </GridLayout>
+</LinearLayout>

@@ -104,8 +104,11 @@ private fun Metric(label: Int, value: String) {
 @Composable
 fun SettingsScreen(prefs: Preferences, shift: Shift, back: () -> Unit, privateWidgets: Boolean,
     widgetPrivacy: (Boolean) -> Unit, backup: @Composable () -> Unit, update: (Preferences.() -> Preferences) -> Unit) {
+    // A private widget links here directly. Keep the switch in place after toggling it.
+    val showWidgetsFirst = rememberSaveable { privateWidgets }
     Page {
         PageHeader(stringResource(R.string.settings), back)
+        if (showWidgetsFirst) WidgetSettings(privateWidgets, widgetPrivacy)
         Section(stringResource(R.string.app_theme))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Appearance.entries.forEach { mode ->
@@ -125,10 +128,15 @@ fun SettingsScreen(prefs: Preferences, shift: Shift, back: () -> Unit, privateWi
         }
         Secondary(R.string.restore_panel) { update { Preferences(appearance = appearance, shelf = shelf) } }
         ReminderControls(shift)
-        Section(stringResource(R.string.widget_section))
-        Hint(stringResource(R.string.widget_help))
-        SwitchRow(stringResource(R.string.widget_private), privateWidgets, widgetPrivacy)
+        if (!showWidgetsFirst) WidgetSettings(privateWidgets, widgetPrivacy)
         Hint(stringResource(R.string.private_profile))
         backup()
     }
+}
+
+@Composable
+private fun WidgetSettings(hidden: Boolean, onChange: (Boolean) -> Unit) {
+    Section(stringResource(R.string.widget_section))
+    SwitchRow(stringResource(R.string.widget_private), hidden, onChange)
+    Hint(stringResource(if (hidden) R.string.widget_privacy_help else R.string.widget_help))
 }

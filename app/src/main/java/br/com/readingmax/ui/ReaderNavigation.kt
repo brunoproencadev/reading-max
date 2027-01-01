@@ -61,9 +61,11 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
     val detail: (String) -> Unit = { open("book/$it") }
     LaunchedEffect(widgetTarget) {
         if (widgetTarget != null) {
-            when (widgetTarget) {
-                "today", "shelf" -> open(widgetTarget)
-                in library.byBook -> detail(widgetTarget)
+            when {
+                widgetTarget == "today" -> open("today")
+                widgetTarget == "settings" || model.privateWidgets -> open("settings")
+                widgetTarget == "add" -> add()
+                widgetTarget in library.byBook -> detail(widgetTarget)
                 else -> open("shelf")
             }
             consumed()

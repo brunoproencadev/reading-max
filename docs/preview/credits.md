@@ -1,6 +1,6 @@
 # Imagens de demonstração
 
-As capturas do guia mostram a interface do Android com uma biblioteca de teste. As digitalizações em [`app/src/test/resources/editions`](../../app/src/test/resources/editions) servem para conferir proporções, cores, navegação e exportação. Elas ficam fora do APK. Os registros abaixo no Wikimedia Commons identificam as obras como de domínio público.
+As capturas do guia mostram a interface do Android com uma biblioteca de teste. As digitalizações em [`app/src/test/resources/editions`](../../app/src/test/resources/editions) servem para conferir proporções, cores, navegação e exportação. O APK inclui apenas as prévias reduzidas dos widgets geradas por `WidgetTest`. As imagens em resolução original ficam nos testes. Os registros abaixo no Wikimedia Commons identificam as obras como de domínio público.
 
 | Arquivo de teste | Edição e crédito | Registro da imagem |
 | --- | --- | --- |
