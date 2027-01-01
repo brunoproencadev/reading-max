@@ -56,6 +56,7 @@ fun ShelfScreen(
     library: Library,
     add: () -> Unit,
     open: (String) -> Unit,
+    images: () -> Unit,
     update: (ShelfSettings.() -> ShelfSettings) -> Unit,
 ) {
     val shelf = library.shelf
@@ -76,6 +77,9 @@ fun ShelfScreen(
         title = { Text(stringResource(R.string.filters)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                TextButton(onClick = { filters = false; images() }) {
+                    Text(stringResource(R.string.complete_images))
+                }
                 Section(stringResource(R.string.shelf_theme))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ShelfTheme.entries.forEach { option ->

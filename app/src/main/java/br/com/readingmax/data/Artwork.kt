@@ -26,7 +26,9 @@ internal data class CoverCandidate(val origin: CoverOrigin, val url: String)
 internal val Book.hasUnconfirmedCover get() = catalogCoverPattern.matches(coverUrl) && "-M.jpg" in coverUrl
 
 internal fun Book.coverCandidates() = buildList {
-    publisherEditions[isbn]?.let { add(CoverCandidate(CoverOrigin.PUBLISHER, it.cover)) }
+    val publisher = publisherEditions[normalizeIsbn(isbn)]
+    if (publisher != null && publisher.book.format != format) return@buildList
+    publisher?.let { add(CoverCandidate(CoverOrigin.PUBLISHER, it.cover)) }
     if (catalogCoverPattern.matches(coverUrl) && !hasUnconfirmedCover) {
         add(CoverCandidate(CoverOrigin.EDITION, coverUrl))
     }

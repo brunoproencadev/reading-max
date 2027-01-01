@@ -39,6 +39,21 @@ class LibraryRepositoryTest {
         context.deleteDatabase(file)
     }
 
+    @Test fun identifyingAnExistingCopyPreservesBothPhotosAndTheReading() = runBlocking {
+        val initial = book.copy(isbn = "", title = "Minha cópia")
+        val image = android.graphics.Bitmap.createBitmap(100, 150, android.graphics.Bitmap.Config.ARGB_8888)
+        repository.saveBook(initial, reading, BookPhoto(Face.SPINE, image))
+        repository.setPhoto(repository.snapshot().books.single(), Face.FRONT, image)
+        repository.saveSession(session, false)
+        val before = repository.snapshot()
+        val volume = before.volumes.single()
+        repository.saveBook(volume.book.copy(isbn = book.isbn), volume.reading)
+        val after = repository.snapshot()
+        assertEquals(volume.book.copy(isbn = book.isbn), after.books.single())
+        assertEquals(before.sessions, after.sessions)
+        assertEquals(before.readings, after.readings)
+    }
+
     @Test fun explicitPlanPriorityCanResumeAndRereadButRejectsStaleSelection() = runBlocking {
         repository.saveBook(book, reading)
         val preferred = Plan(preferredBook = book.id)

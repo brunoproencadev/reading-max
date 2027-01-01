@@ -105,7 +105,8 @@ class LibraryRepository(private val db: ReadingDatabase, private val photos: Pho
             require(state.byReading[reading.id] == null)
         }
         val old = previous?.book
-        val changedEdition = old != null && (old.isbn != book.isbn || old.format != book.format)
+        val changedEdition = old != null && (old.format != book.format ||
+            (old.isbn.isNotBlank() && old.isbn != book.isbn))
         var updated = when {
             changedEdition -> book.withoutPhotos().copy(coverUrl = "", source = "")
             old == null -> book.withoutPhotos()

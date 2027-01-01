@@ -1,5 +1,17 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pt">
     <string name="artwork">Capa e lombada</string>
+    <string name="complete_images">Completar imagens da estante</string>
+    <string name="image_inventory">Imagens da estante</string>
+    <string name="check_edition">Confirmar edição</string>
+    <string name="identify_copy_details">Confira o ISBN deste exemplar. Suas fotos, anotações e leituras serão mantidas.</string>
+    <string name="physical_count">Livros físicos · %1$d</string>
+    <string name="missing_cover_count">Sem capa · %1$d</string>
+    <string name="missing_spine_count">Sem lombada · %1$d</string>
+    <string name="both_count">Com as duas · %1$d</string>
+    <string name="digital_missing_count">Digitais e audiolivros sem capa · %1$d</string>
+    <string name="missing_cover">Sem capa</string>
+    <string name="missing_spine">Sem lombada</string>
+    <string name="images_complete">Todas as imagens estão disponíveis.</string>
     <string name="add_cover">Adicionar capa</string>
     <string name="front">Capa</string>
     <string name="spine">Lombada</string>

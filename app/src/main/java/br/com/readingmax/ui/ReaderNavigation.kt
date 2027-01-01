@@ -105,11 +105,14 @@ fun ReaderNavigation(library: Library, model: LibraryViewModel, time: LocalDateT
                 PlanEditor(library, model, today, back)
             }
             composable("shelf") {
-                ShelfScreen(library, add, detail) { change ->
+                ShelfScreen(library, add, detail, { open("images") }) { change ->
                     model.save(exclusive = false) {
                         updatePreferences { copy(shelf = (shelf ?: ShelfSettings()).change()) }
                     }
                 }
+            }
+            composable("images") {
+                CoverageScreen(library.books, back, { open("editBook/$it") }, { open("artwork/$it") })
             }
             composable("explore") {
                 ExploreScreen(library, ::catalog, detail, ::choose)

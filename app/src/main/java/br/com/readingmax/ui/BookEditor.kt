@@ -84,7 +84,8 @@ fun BookEditor(
         title = { Text(stringResource(R.string.edition_change)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.edition_change_details))
+                Text(stringResource(if (original.isbn.isEmpty() && format == original.format)
+                    R.string.identify_copy_details else R.string.edition_change_details))
                 Text(listOf(stringResource(format.label), normalized.orEmpty(),
                     positionLabel(original.copy(format = format, length = extent),
                         if (editing?.sessions.isNullOrEmpty()) start else editing!!.position))

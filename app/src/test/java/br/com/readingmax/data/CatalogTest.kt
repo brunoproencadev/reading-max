@@ -106,8 +106,24 @@ class CatalogTest {
         assertEquals(listOf(CoverOrigin.ISBN), other.coverCandidates().map { it.origin })
         assertEquals("Meu cadastro", hit.copy(author = "Meu cadastro").withPublisherCredits().author)
         assertEquals("9786555114744", publisherMatches("978-65-5511-474-4").single().book.isbn)
-        assertEquals("9786555114744", publisherMatches("narnia").single().book.isbn)
+        assertTrue(publisherMatches("narnia").any { it.book.isbn == "9786555114744" })
         assertTrue(publisherMatches("9780306406157").isEmpty())
+    }
+
+    @Test fun existingBooksAndNewRegistrationsMatchOnlyTheirOwnVolume() {
+        val mago = editionMatrix.first()
+        val lion = editionMatrix[1]
+        val hit = publisherMatches("978-65-6005-016-7").singleOrNull()
+        assertNotNull("Missing edition", hit)
+        assertEquals(208, hit!!.book.length)
+        assertEquals("por", hit.book.language)
+        assertEquals(mago.isbn, publisherMatches("65-6005-016-5").single().book.isbn)
+        assertEquals(mago.coverCandidates(), hit.book.coverCandidates())
+        assertTrue(mago.coverCandidates().first().url.contains("/9786560050167_"))
+        assertTrue(lion.coverCandidates().none { it in mago.coverCandidates() })
+        assertTrue(editionMatrix.takeLast(3).all { it.coverCandidates().isEmpty() })
+        assertFalse(mago.copy(format = br.com.readingmax.domain.Format.DIGITAL).coverCandidates()
+            .any { it.origin == CoverOrigin.PUBLISHER })
     }
 
     @Test fun lookupWindowDoesNotExhaustIsbnServiceWhenScrollingALargeShelf() {

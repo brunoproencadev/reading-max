@@ -105,6 +105,18 @@ class ReadingMaxTest {
         small.writePng(File("build/preview/$name-small.png").outputStream())
     }
 
+    @Test fun showsMissingFacesForAnExistingCopyAndCanIdentifyItInPlace() {
+        seedBooks()
+        tab("Estante")
+        icon("Filtros")
+        click("Completar imagens da estante")
+        await("Sem capa · 1")
+        await("Sem lombada · 1")
+        await("Com as duas · 0")
+        click("Confirmar edição")
+        await("O vale dos girassóis")
+    }
+
     private fun onboard() {
         await("Montar meu plano")
         compose.onNodeWithText("Reading Max").assertIsDisplayed()
