@@ -13,3 +13,19 @@ As capturas do guia mostram a interface do Android com uma biblioteca de teste. 
 Os primeiros três arquivos usam a resolução de 960 pixels de largura do Wikimedia Commons. As telas preservam a proporção de cada capa. Sem uma foto independente da lombada, o livro em destaque mostra as páginas. A vista de lombadas usa etiquetas de leitura quando a fotografia da lateral está ausente.
 
 *Cartas de Clara* é um exemplo fictício de livro sem imagem. As sessões, posições de leitura, notas e avaliações das capturas são simuladas. A biblioteca pessoal começa vazia.
+
+## Cenários da estante
+
+As texturas são mapas de cor de 1024 × 1024 px. Os arquivos JPEG de origem foram convertidos em WebP com qualidade 86 e mantêm a resolução. A iluminação, os tons e a escala são aplicados no Android. As três imagens ocupam juntas 622.480 bytes no [catálogo da estante](../../app/src/main/assets/shelf).
+
+| Arquivo | Material e autoria | Uso | Licença |
+| --- | --- | --- | --- |
+| `plaster.webp` | [Plaster 001](https://ambientcg.com/view?id=Plaster001), ambientCG | Reboco claro e Verde de estudo | [CC0, ambientCG](https://docs.ambientcg.com/license/) |
+| `linen.webp` | [Fabric 030](https://ambientcg.com/view?id=Fabric030), ambientCG | Linho natural | [CC0, ambientCG](https://docs.ambientcg.com/license/) |
+| `wood.webp` | [Wooden Planks](https://polyhaven.com/a/wooden_planks), fotografia de Charlotte Baglioni e processamento de Dario Barresi | Madeira escura | [CC0, Poly Haven](https://polyhaven.com/license) |
+
+O vaso de cerâmica e o relógio de mesa são modelos originais do Reading Max. O [script para Blender 4.4](../../tools/render_shelf.py) constrói a geometria, os materiais e o estúdio. O Cycles renderiza três posições de cada peça com fundo transparente em WebP de 400 × 480 px. Para gerar novamente os seis arquivos na raiz do repositório, execute o comando abaixo. O app usa as imagens locais sem precisar de Blender no aparelho.
+
+```sh
+blender -b --factory-startup -t 5 --python-exit-code 1 -P tools/render_shelf.py -- app/src/main/assets/shelf
+```
