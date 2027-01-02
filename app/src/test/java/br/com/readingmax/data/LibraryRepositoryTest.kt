@@ -394,6 +394,28 @@ class LibraryRepositoryTest {
         after.backup().validate(LocalDate.now())
     }
 
+    @Test fun shelfSceneSurvivesBackupAndReanchorsOnDeletionEvenWithoutManualSorting() = runBlocking {
+        repository.setPlan(Plan())
+        repository.saveBook(book, reading)
+        val other = Book(title = "Vizinho")
+        repository.saveBook(other, Reading(bookId = other.id, status = ReadingStatus.READING))
+        val item = ShelfDecoration(kind = "PLANT", anchor = book.id, angle = 2)
+        val wall = ShelfScene("LINEN", listOf(item))
+        repository.updatePreferences { copy(shelf = ShelfSettings(scene = wall)) }
+        val backup = repository.snapshot().backup()
+        val saved = Backup.read(backup.encode().inputStream(), LocalDate.now())
+        close()
+        open()
+        repository.restore(saved, emptyShelf = true)
+        assertEquals(wall, repository.snapshot().shelf.scene)
+        repository.removeBook(book.id)
+        val changed = repository.snapshot()
+        assertEquals(other.id, changed.shelf.scene.objects.single().anchor)
+        changed.backup().validate(LocalDate.now())
+        repository.removeBook(other.id)
+        assertTrue(repository.snapshot().shelf.scene.objects.isEmpty())
+    }
+
     @Test fun restoreDuringOnboardingKeepsTheAddedBookAndImportsTheMissingPlan() = runBlocking {
         repository.saveBook(book, reading)
         val imported = Book(title = "Outro exemplar")

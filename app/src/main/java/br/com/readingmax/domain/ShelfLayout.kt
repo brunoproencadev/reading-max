@@ -28,8 +28,13 @@ internal data class ShelfSlot(
     val right get() = x + width
 }
 
-internal data class ShelfRow(val books: List<ShelfSlot>) {
-    val height = books.maxOf { it.height }
+internal data class DecorationSlot(val item: ShelfDecoration, val x: Float, val width: Float) {
+    val height = width * 1.2f
+}
+
+internal data class ShelfRow(val books: List<ShelfSlot>, val objects: List<DecorationSlot> = emptyList()) {
+    val key = books.firstOrNull()?.volume?.book?.id ?: "decor-${objects.first().item.id}"
+    val height = maxOf(books.maxOfOrNull { it.height } ?: 0f, objects.maxOfOrNull { it.height } ?: 0f)
     val needsPicker = books.any { it.width < 48f }
 }
 
@@ -110,21 +115,46 @@ internal fun layoutShelf(items: List<ShelfItem>, widthDp: Float, settings: Shelf
     val books = items.map { it.measure(height, settings) }
     val picks = if (settings.view == ShelfView.MIXED) highlights(books, widthDp) else emptySet()
     val rows = mutableListOf<ShelfRow>()
+    val decorations = settings.scene.objects.filter { it.model != null }.groupBy { it.anchor }
     var slots = mutableListOf<ShelfSlot>()
+    var objects = mutableListOf<DecorationSlot>()
     val gap = if (coverMode) 2.5f else .65f
     var cursor = 0f
+
+    fun finishRow() {
+        if (slots.isEmpty() && objects.isEmpty()) return
+        rows += ShelfRow(slots, objects)
+        slots = mutableListOf()
+        objects = mutableListOf()
+        cursor = 0f
+    }
+
+    fun reserve(width: Float): Float {
+        if (cursor + width > widthDp) finishRow()
+        val start = cursor
+        cursor += width + gap
+        return start
+    }
+
+    fun decorate(neighbors: List<ShelfDecoration>, after: Boolean) {
+        for (item in neighbors) if (item.after == after) {
+            val factor = if (item.model == ShelfObject.PLANT) .72f else .53f
+            val width = (height * factor * (.82f + item.scale * .18f)).coerceAtLeast(48f).coerceAtMost(widthDp)
+            val x = reserve(width)
+            objects += DecorationSlot(item, x, width)
+        }
+    }
+
     for ((i, book) in books.withIndex()) {
+        val neighbors = decorations[book.item.id].orEmpty()
+        decorate(neighbors, after = false)
         val cover = book.forced == Facing.COVER || i in picks
         val natural = if (cover) book.cover else book.spine
         val width = minOf(widthDp, natural)
-        if (slots.isNotEmpty() && cursor + width > widthDp) {
-            rows += ShelfRow(slots)
-            slots = mutableListOf()
-            cursor = 0f
-        }
-        slots += ShelfSlot(book.item.volume, cover, cursor, width, book.height * (width / natural))
-        cursor += width + gap
+        val x = reserve(width)
+        slots += ShelfSlot(book.item.volume, cover, x, width, book.height * (width / natural))
+        decorate(neighbors, after = true)
     }
-    if (slots.isNotEmpty()) rows += ShelfRow(slots)
+    finishRow()
     return rows
 }

@@ -190,7 +190,7 @@ fun ShelfScreen(
                         }
                         HorizontalDivider()
                     }
-                } else items(rows, key = { "row-${it.books.first().volume.book.id}" }) { row ->
+                } else items(rows, key = { "row-${it.key}" }) { row ->
                     ShelfBooks(row, open, { selected = it }, { picker = row.books.map { it.volume } })
                     Plank(shelf.theme)
                 }
