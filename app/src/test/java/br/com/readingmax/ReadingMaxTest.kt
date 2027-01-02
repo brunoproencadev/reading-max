@@ -832,16 +832,140 @@ class ReadingMaxTest {
         capture("livro")
     }
 
+    private fun personalize() {
+        icon("Organizar estante")
+        click("Personalizar")
+        await("Fundos")
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "pt-rBR-w360dp-h740dp-xhdpi")
+    fun shelfStudioPreviewsMovesAndCancelsChangesToTheWholeScene() {
+        seedBooks(9)
+        tab("Estante")
+        chooseView("Mista")
+        personalize()
+        click("Verde de estudo")
+        tab("Madeira")
+        click("Mogno")
+        tab("Objetos")
+        click("Planta")
+        icon("Mover à direita")
+        icon("Girar objeto")
+        icon("Aumentar objeto")
+        compose.activityRule.scenario.recreate()
+        await("Objetos")
+        capture("editor-360")
+        tab("Salvar")
+        await("9 na estante")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.scene.objects.isNotEmpty() } }
+        val saved = runBlocking { repository.snapshot().shelf }
+        assertEquals(ShelfWall.STUDY, saved.wall)
+        assertEquals(ShelfTheme.NIGHT, saved.theme)
+        val plant = saved.scene.objects.single()
+        assertEquals(2, plant.scale)
+        assertEquals(2, plant.angle)
+        assertEquals(ShelfObject.PLANT, plant.model)
+        icon("Editar planta")
+        icon("Remover objeto")
+        click("Relógio")
+        tab("Cancelar")
+        await("9 na estante")
+        assertEquals(saved, runBlocking { repository.snapshot().shelf })
+        icon("Editar planta")
+        icon("Remover objeto")
+        tab("Salvar")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.scene.objects.isEmpty() } }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "pt-rBR-w360dp-h740dp-xhdpi")
+    fun shelfStudioRespectsExplicitWoodAndLargeText() {
+        seedBooks(9)
+        RuntimeEnvironment.setFontScale(2f)
+        compose.activityRule.scenario.recreate()
+        tab("Estante")
+        personalize()
+        tab("Madeira")
+        click("Mogno")
+        tab("Fundos")
+        click("Reboco claro")
+        capture("cena-ampliada")
+        tab("Objetos")
+        click("Relógio")
+        icon("Mover à esquerda")
+        icon("Diminuir objeto")
+        tab("Salvar")
+        compose.waitUntil(5000) { runBlocking { repository.snapshot().shelf.scene.objects.isNotEmpty() } }
+        val saved = runBlocking { repository.snapshot().shelf }
+        assertEquals(0, saved.scene.objects.single().scale)
+        assertEquals(ShelfTheme.NIGHT, saved.theme)
+        assertEquals(ShelfWall.PLASTER, saved.wall)
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "pt-rBR-w360dp-h740dp-xhdpi")
+    fun shelfStudioShowsThePhysicalBooksAndBothPropsOfflineOnPhone() = showcaseScene("360")
+
+    @Test
+    @Config(sdk = [35], qualifiers = "pt-rBR-w600dp-h900dp-xhdpi")
+    fun shelfStudioShowsThePhysicalBooksAndBothPropsOfflineOnTablet() = showcaseScene("600")
+
+    private fun showcaseScene(size: String) {
+        val editions = publicEditions()
+        runBlocking {
+            for (edition in editions) repository.saveBook(edition.book,
+                Reading(bookId = edition.book.id, status = ReadingStatus.READING), edition.photo())
+            repository.setPlan(Plan())
+            val volumes = repository.snapshot().orderedShelf
+            val objects = listOf(
+                ShelfDecoration(kind = "PLANT", anchor = volumes[1].book.id),
+                ShelfDecoration(kind = "CLOCK", anchor = volumes[3].book.id, angle = 0),
+            )
+            repository.updatePreferences {
+                val faces = volumes.associate { it.book.id to if (it == volumes[4]) Facing.SPINE else Facing.COVER }
+                copy(shelf = ShelfSettings(theme = ShelfTheme.OAK, scene = ShelfScene("PLASTER", objects),
+                    view = if (size == "360") ShelfView.MIXED else ShelfView.COVERS, facing = faces))
+            }
+        }
+        await("Leitura de hoje")
+        tab("Estante")
+        await("6 na estante")
+        for (wall in listOf("PLASTER", "LINEN", "WOOD", "STUDY")) {
+            runBlocking {
+                repository.updatePreferences {
+                    val saved = checkNotNull(shelf)
+                    copy(shelf = saved.copy(scene = saved.scene.copy(wall = wall)))
+                }
+            }
+            compose.waitUntil(8000) { compose.onAllNodesWithContentDescription("Editar relógio").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(8000) {
+                compose.onAllNodes(hasTestTag("wall-$wall"), useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            awaitShelfImages(6)
+            capture("cena-$wall-$size")
+        }
+        personalize()
+        compose.waitUntil(6000) {
+            compose.onAllNodes(hasTestTag("wall-WOOD"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        capture("fundos-$size")
+        tab("Cancelar")
+    }
+
     @Test fun customShelfDesignAndOrderStayAfterRecreation() {
         seedBooks(9)
         tab("Estante")
-        icon("Organizar estante")
+        personalize()
         click("Carvalho claro")
-        tab("Fechar")
+        tab("Salvar")
         await("9 na estante")
         capture("carvalho")
-        icon("Organizar estante")
+        personalize()
         click("Biblioteca noturna")
+        tab("Salvar")
+        icon("Organizar estante")
         click("Minha ordem")
         tab("Fechar")
         click("Organizar livros")

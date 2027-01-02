@@ -36,12 +36,6 @@ private val ShelfOrder.label get() = when (this) {
     ShelfOrder.MANUAL -> R.string.manual_order
 }
 
-internal val ShelfTheme.label get() = when (this) {
-    ShelfTheme.WALNUT -> R.string.walnut
-    ShelfTheme.OAK -> R.string.oak
-    ShelfTheme.NIGHT -> R.string.night_library
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ShelfSheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -66,7 +60,7 @@ internal fun ShelfSheet(title: String, close: () -> Unit, content: @Composable C
 internal fun OrganizeShelf(
     shelf: ShelfSettings, status: ReadingStatus?, owned: Boolean,
     onStatus: (ReadingStatus?) -> Unit, onOwned: (Boolean) -> Unit,
-    images: () -> Unit, close: () -> Unit, update: (ShelfSettings.() -> ShelfSettings) -> Unit,
+    images: () -> Unit, customize: () -> Unit, close: () -> Unit, update: (ShelfSettings.() -> ShelfSettings) -> Unit,
 ) {
     ShelfSheet(stringResource(R.string.organize_shelf), close) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -93,11 +87,10 @@ internal fun OrganizeShelf(
             }
             SwitchRow(stringResource(R.string.only_owned), owned, onOwned)
             HorizontalDivider()
-            Section(stringResource(R.string.shelf_theme))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ShelfTheme.entries.forEach { option ->
-                    Choice(stringResource(option.label), option == shelf.theme) { update { copy(theme = option) } }
-                }
+            TextButton(onClick = { close(); customize() }) {
+                Icon(painterResource(R.drawable.ic_room), null, Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.personalize))
             }
             TextButton(onClick = { close(); images() }) {
                 Icon(painterResource(R.drawable.ic_photo), null, Modifier.size(20.dp))

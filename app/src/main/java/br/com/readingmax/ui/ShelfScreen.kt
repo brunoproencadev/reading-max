@@ -38,7 +38,7 @@ private val ReadingStatus.groupLabel get() = when (this) {
     ReadingStatus.DROPPED -> R.string.shelf_dropped
 }
 
-private fun Volume.measurements(photos: Map<String, Float>, rows: List<EditionArtworkRow>): ShelfItem {
+internal fun Volume.measurements(photos: Map<String, Float>, rows: List<EditionArtworkRow>): ShelfItem {
     val front = rows.firstOrNull { it.face == Face.FRONT && it.isbn == book.isbn && it.selection.selected != null }
     val side = rows.firstOrNull { it.face == Face.SPINE && it.isbn == book.isbn }
     val original = side?.takeIf { it.selection.selected != null }
@@ -83,6 +83,7 @@ fun ShelfScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var filters by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var editor by rememberSaveable { mutableStateOf<String?>(null) }
     var picker by remember { mutableStateOf<List<Volume>?>(null) }
     val volumes = remember(library, query, status, owned) {
         library.orderedShelf.filter {
@@ -91,14 +92,25 @@ fun ShelfScreen(
     }
     val photos = photoRatios(library.books)
     val records = LocalArtworkQueue.current?.index.orEmpty()
-    if (filters) OrganizeShelf(shelf, status, owned, { status = it }, { owned = it }, images, { filters = false }, update)
+    editor?.let { objectId ->
+        val all = remember(library, photos, records) {
+            library.orderedShelf.map { it.measurements(photos.orEmpty(), records[it.book.id].orEmpty()) }
+        }
+        ShelfSceneEditor(shelf, all, objectId, { editor = null }) { scene, wood ->
+            update { copy(scene = scene, theme = wood) }
+            editor = null
+        }
+        return
+    }
+    if (filters) OrganizeShelf(shelf, status, owned, { status = it }, { owned = it }, images,
+        { editor = "" }, { filters = false }, update)
     picker?.let { RowPicker(it, { picker = null }, open) { id -> selected = id } }
     library.byBook[selected]?.let { book ->
         FacePicker(book, shelf.facing[book.id] ?: Facing.AUTO, { selected = null }) { face ->
             update { withFacing(book.id, face).copy(view = ShelfView.MIXED) }
         }
     }
-    ShelfWall(shelf.theme) {
+    WallSurface(shelf.wall, Modifier.fillMaxSize()) {
         val width = (maxWidth - 40.dp).value
         val groups = remember(volumes, shelf, width, photos, records) {
             shelf.groups(volumes).map { group ->
@@ -191,7 +203,8 @@ fun ShelfScreen(
                         HorizontalDivider()
                     }
                 } else items(rows, key = { "row-${it.key}" }) { row ->
-                    ShelfBooks(row, open, { selected = it }, { picker = row.books.map { it.volume } })
+                    ShelfBooks(row, open, { selected = it }, { picker = row.books.map { it.volume } },
+                        editObject = { editor = it })
                     Plank(shelf.theme)
                 }
             }
@@ -200,25 +213,38 @@ fun ShelfScreen(
 }
 
 @Composable
-private fun ShelfBooks(row: ShelfRow, open: (String) -> Unit, position: (String) -> Unit, pick: () -> Unit) {
+internal fun ShelfBooks(
+    row: ShelfRow, open: (String) -> Unit, position: (String) -> Unit, pick: () -> Unit,
+    editObject: (String) -> Unit, preview: Boolean = false,
+) {
     val choose = stringResource(R.string.shelf_pick, row.books.size)
     val single = row.books.singleOrNull()?.volume?.book
     val tap: () -> Unit = { if (single == null) pick() else open(single.id) }
     val currentTap by rememberUpdatedState(tap)
-    val narrow = if (!row.needsPicker) Modifier else Modifier
+    val currentOpen by rememberUpdatedState(open)
+    val narrow = if (!row.needsPicker || preview) Modifier else Modifier
         .semantics {
             if (single == null) contentDescription = choose
             onClick { tap(); true }
         }
         .pointerInput(row) { detectTapGestures { currentTap() } }
     Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(row.height.dp).then(narrow)) {
+        for (slot in row.objects) key(slot.item.id) {
+            val model = checkNotNull(slot.item.model)
+            val label = stringResource(if (model == ShelfObject.PLANT) R.string.scene_plant_edit else R.string.scene_clock_edit)
+            ShelfObjectImage(model, slot.item.angle, slot.width.dp, Modifier.align(Alignment.BottomStart)
+                .offset(x = slot.x.dp).clickable(role = Role.Button) { editObject(slot.item.id) }
+                .semantics { contentDescription = label })
+        }
         for (slot in row.books) key(slot.volume.book.id) {
             val book = slot.volume.book
             val title = stringResource(R.string.book_label, book.title,
                 book.author.ifBlank { stringResource(R.string.unknown_author) }, stringResource(slot.volume.reading.status.label))
             val faceAction = stringResource(R.string.shelf_position, book.title)
             val detail = stringResource(R.string.open_detail)
-            val interaction = if (slot.width < 48f) Modifier.semantics(mergeDescendants = true) {
+            val interaction = if (preview) Modifier.pointerInput(book.id) {
+                detectTapGestures { currentOpen(book.id) }
+            } else if (slot.width < 48f) Modifier.semantics(mergeDescendants = true) {
                 onClick(detail) { open(book.id); true }
                 onLongClick(faceAction) { position(book.id); true }
             } else Modifier.combinedClickable(
@@ -235,20 +261,7 @@ private fun ShelfBooks(row: ShelfRow, open: (String) -> Unit, position: (String)
 }
 
 @Composable
-private fun ShelfWall(theme: ShelfTheme, content: @Composable BoxWithConstraintsScope.() -> Unit) {
-    val dark = theme == ShelfTheme.NIGHT || MaterialTheme.colorScheme.background.luminance() < .5f
-    ReadingTheme(dark) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-            BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                Backdrop(theme, dark)
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun Backdrop(theme: ShelfTheme, dark: Boolean) {
+internal fun Backdrop(theme: ShelfTheme, dark: Boolean) {
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -279,7 +292,7 @@ private fun Backdrop(theme: ShelfTheme, dark: Boolean) {
 }
 
 @Composable
-private fun Plank(theme: ShelfTheme) {
+internal fun Plank(theme: ShelfTheme) {
     Canvas(Modifier.fillMaxWidth().height(15.dp)) {
         val bottom = 6.dp.toPx()
         val wood = when (theme) {
